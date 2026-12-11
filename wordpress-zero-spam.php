@@ -5,8 +5,8 @@
  * @package    ZeroSpam
  * @subpackage WordPress
  * @since      5.0.0
- * @author     Highfivery Studio <studio@highfivery.com>
- * @copyright  2026 Highfivery Studio, a division of Highfivery LLC
+ * @author     Highfivery LLC <studio@highfivery.com>
+ * @copyright  2026 Highfivery LLC
  * @license    GPL-2.0-or-later
  *
  * @wordpress-plugin
@@ -16,7 +16,7 @@
  * Version:           6.0.2
  * Requires at least: 6.9
  * Requires PHP:      8.2
- * Author:            Highfivery Studio
+ * Author:            Highfivery LLC
  * Author URI:        https://studio.highfivery.com/
  * Text Domain:       zero-spam
  * Domain Path:       /languages
