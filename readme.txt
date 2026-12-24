@@ -3,9 +3,9 @@ Contributors: bmarshall511, highfivery
 Tags: anti-spam, firewall, security, spam, spam blocker
 Donate link: https://www.zerospam.org/subscribe/
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 6.0.2
+Stable tag: 6.0.3
 License: GPL v2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.txt
 
@@ -212,6 +212,11 @@ When you enter an API key for one of these services, the IP address of visitors 
 9. Run a whole multisite network from one place: shared defaults, locked settings and every site's activity.
 
 == Changelog ==
+
+= v6.0.3 =
+
+* **chore:** tested with WordPress 7.2.
+* **chore:** the plugin's author is now shown as Highfivery LLC, the company that publishes Zero Spam. Nothing else about the plugin, its support or your settings changes.
 
 = v6.0.2 =
 

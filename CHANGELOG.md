@@ -4,7 +4,8 @@ The `readme.txt` changelog (shown on WordPress.org) carries only the current min
 
 ## v6.0.3
 
-- **chore:** the plugin's author is now named Highfivery LLC, the legal entity that publishes Zero Spam, instead of Highfivery Studio: the `Author` header (shown in the Plugins screen and, after the next release, on WordPress.org), the file docblock, `composer.json` authors, and README, CONTRIBUTING and SECURITY. Contact addresses and links are unchanged.
+- **chore:** the plugin's author is now named Highfivery LLC, the legal entity that publishes Zero Spam, instead of Highfivery Studio: the `Author` header (shown in the Plugins screen and on WordPress.org), the file docblock, `composer.json` authors, and README, CONTRIBUTING and SECURITY. Contact addresses and links are unchanged.
+- **chore:** tested up to WordPress 7.2. The PHPUnit and browser test pins move from 7.1.3 to 7.2.
 
 ## v6.0.2
 
