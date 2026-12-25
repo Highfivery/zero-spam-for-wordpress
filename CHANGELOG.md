@@ -2,6 +2,11 @@
 
 The `readme.txt` changelog (shown on WordPress.org) carries only the current minor series. This file carries the full release history, newest first.
 
+## v6.0.3
+
+- **chore:** the plugin's author is now named Highfivery LLC, the legal entity that publishes Zero Spam, instead of Highfivery Studio: the `Author` header (shown in the Plugins screen and on WordPress.org), the file docblock, `composer.json` authors, and README, CONTRIBUTING and SECURITY. Contact addresses and links are unchanged.
+- **chore:** tested up to WordPress 7.2. The PHPUnit and browser test pins move from 7.1.3 to 7.2, and tests that relied on how older WordPress versions order HTML attributes and refuse unknown admin pages accept both. No plugin code changes.
+
 ## v6.0.2
 
 - **feat(woocommerce):** card-testing protection ([#396](https://github.com/Highfivery/zero-spam-for-wordpress/issues/396)). It comes on with "Protect checkout": a new default-on switch, "Stop card testing" (`woocommerce_card_testing`), with Fine-tune settings `woocommerce_card_testing_failures` (3), `_minutes` (60) and `_surge` (10).

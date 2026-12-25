@@ -5,18 +5,18 @@
  * @package    ZeroSpam
  * @subpackage WordPress
  * @since      5.0.0
- * @author     Highfivery Studio <studio@highfivery.com>
- * @copyright  2026 Highfivery Studio, a division of Highfivery LLC
+ * @author     Highfivery LLC <studio@highfivery.com>
+ * @copyright  2026 Highfivery LLC
  * @license    GPL-2.0-or-later
  *
  * @wordpress-plugin
  * Plugin Name:       Zero Spam for WordPress
  * Plugin URI:        https://wordpress.org/plugins/zero-spam/
  * Description:       Tired of all the ineffective WordPress anti-spam & security plugins? Zero Spam for WordPress makes blocking spam &amp; malicious activity a cinch. <strong>Just activate, configure, and say goodbye to spam.</strong>
- * Version:           6.0.2
+ * Version:           6.0.3
  * Requires at least: 6.9
  * Requires PHP:      8.2
- * Author:            Highfivery Studio
+ * Author:            Highfivery LLC
  * Author URI:        https://studio.highfivery.com/
  * Text Domain:       zero-spam
  * Domain Path:       /languages
@@ -33,7 +33,7 @@ defined( 'ABSPATH' ) || die();
 define( 'ZEROSPAM', __FILE__ );
 define( 'ZEROSPAM_PATH', plugin_dir_path( ZEROSPAM ) );
 define( 'ZEROSPAM_PLUGIN_BASE', plugin_basename( ZEROSPAM ) );
-define( 'ZEROSPAM_VERSION', '6.0.2' );
+define( 'ZEROSPAM_VERSION', '6.0.3' );
 
 if ( defined( 'ZEROSPAM_DEVELOPMENT_URL' ) ) {
 	define( 'ZEROSPAM_URL', ZEROSPAM_DEVELOPMENT_URL );

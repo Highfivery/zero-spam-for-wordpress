@@ -181,10 +181,23 @@ class Test_Rest_Help_Docs extends TestCase {
 		$this->assertDoesNotMatchRegularExpression( '/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $all, 'No emoji (the emoji script would load images from s.w.org).' );
 
 		$this->assertStringContainsString( 'id="zs-doc-api-monitoring-cli-usage"', $guides['api-monitoring']['html'] );
-		$this->assertStringContainsString( 'class="zs-doc-copy" type="button" data-clipboard-target="zs-doc-api-monitoring-cli-usage"', $guides['api-monitoring']['html'] );
+
+		// Read the attributes one by one: wp_kses() writes them in another order since WordPress 7.2.
+		$tags    = new \WP_HTML_Tag_Processor( $guides['api-monitoring']['html'] );
+		$targets = array();
+		while ( $tags->next_tag(
+			array(
+				'tag_name'   => 'button',
+				'class_name' => 'zs-doc-copy',
+			)
+		) ) {
+			$this->assertSame( 'button', $tags->get_attribute( 'type' ) );
+			$targets[] = $tags->get_attribute( 'data-clipboard-target' );
+		}
+		$this->assertContains( 'zs-doc-api-monitoring-cli-usage', $targets );
 
 		$this->assertMatchesRegularExpression(
-			'#<a href="https://github\.com/Highfivery/zero-spam-for-wordpress/wiki/Hooks" target="_blank" rel="noopener noreferrer">Hooks page of the GitHub wiki<span class="zs-sr-only"> \(opens in a new tab\)</span></a>#',
+			'#<a (?=[^>]*\btarget="_blank")(?=[^>]*\brel="noopener noreferrer")[^>]*\bhref="https://github\.com/Highfivery/zero-spam-for-wordpress/wiki/Hooks"[^>]*>Hooks page of the GitHub wiki<span class="zs-sr-only"> \(opens in a new tab\)</span></a>#',
 			$guides['developer-hooks']['html']
 		);
 		$this->assertStringContainsString( '└─ zerospam_confidence_min', $guides['rest-api']['html'], 'Non-ASCII text survives as UTF-8.' );

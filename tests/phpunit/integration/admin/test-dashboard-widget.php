@@ -348,7 +348,14 @@ class Test_Dashboard_Widget extends TestCase {
 
 		$this->assertNotNull( $box );
 		$this->assertStringContainsString( '<span>Zero Spam overview</span>', $box['title'] );
-		$this->assertMatchesRegularExpression( '#<svg [^>]*viewBox="0 0 20 19"[^>]*class="zs-w-mark"[^>]*width="24" height="23"[^>]*aria-hidden="true"#i', $box['title'] ); // wp_kses() lowercases viewBox; HTML parsers restore SVG attribute case.
+		// Read the attributes one by one: wp_kses() writes them in another order since WordPress 7.2.
+		$svg = new \WP_HTML_Tag_Processor( $box['title'] );
+		$this->assertTrue( $svg->next_tag( 'svg' ) );
+		$this->assertSame( '0 0 20 19', $svg->get_attribute( 'viewBox' ) );
+		$this->assertSame( 'zs-w-mark', $svg->get_attribute( 'class' ) );
+		$this->assertSame( '24', $svg->get_attribute( 'width' ) );
+		$this->assertSame( '23', $svg->get_attribute( 'height' ) );
+		$this->assertSame( 'true', $svg->get_attribute( 'aria-hidden' ) );
 		$this->assertStringContainsString( '<span>Zero Spam overview</span>', $box['args']['__widget_basename'] );
 	}
 

@@ -18,7 +18,7 @@
 			"homepage": "https://www.benmarshall.me"
 		},
 		{
-			"name": "Highfivery Studio",
+			"name": "Highfivery LLC",
 			"email": "studio@highfivery.com",
 			"homepage": "https://studio.highfivery.com"
 		}
@@ -35,7 +35,7 @@
 		"phpunit/phpunit": "^9.6",
 		"szepeviktor/phpstan-wordpress": "^2.0",
 		"wp-coding-standards/wpcs": "^3.4",
-		"wp-phpunit/wp-phpunit": "7.1.1",
+		"wp-phpunit/wp-phpunit": "7.2.0",
 		"yoast/phpunit-polyfills": "^4.0"
 	},
 	"autoload-dev": {
