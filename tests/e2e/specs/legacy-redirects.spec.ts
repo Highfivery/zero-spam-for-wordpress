@@ -15,6 +15,10 @@ const landed = ( url: string ) => {
 	return u.pathname.replace( /^.*\/wp-admin\//, '' ) + u.search;
 };
 
+// WordPress refuses an admin page that is not registered: 403 up to 7.1, 404 since 7.2.
+const REFUSED = [ 403, 404 ];
+const REFUSED_TEXT = /not allowed to access this page|requested page does not exist/;
+
 test.describe( 'Redirects from the 5.x screens', () => {
 	test.beforeEach( async ( { zs, target } ) => {
 		await zs.reset( 'baseline', { network: target.multisite } );
@@ -47,7 +51,7 @@ test.describe( 'Redirects from the 5.x screens', () => {
 	test( 'an editor still gets a permission error, not a redirect', async ( { asEditor } ) => {
 		const response = await asEditor.goto( 'wp-admin/options-general.php?page=wordpress-zero-spam-settings' );
 		expect( landed( asEditor.url() ) ).toContain( 'page=wordpress-zero-spam-settings' );
-		expect( response?.status() ).toBe( 403 );
+		expect( REFUSED ).toContain( response?.status() );
 	} );
 
 	test( 'the network screens go to the network page', { tag: '@multisite' }, async ( { page } ) => {
@@ -61,11 +65,11 @@ test.describe( 'Redirects from the 5.x screens', () => {
 	test( 'a site administrator opening a network screen gets a permission error', { tag: '@multisite' }, async ( { asSiteAdmin, target } ) => {
 		const network = await asSiteAdmin.goto( subsiteURL( target, 'wp-admin/network/settings.php?page=zerospam-network-settings' ) );
 		expect( landed( asSiteAdmin.url() ) ).not.toContain( 'zero-spam-network' );
-		expect( network?.status() ).toBe( 403 );
-		await expect( asSiteAdmin.getByText( /not allowed to access this page/ ) ).toBeVisible();
+		expect( REFUSED ).toContain( network?.status() );
+		await expect( asSiteAdmin.getByText( REFUSED_TEXT ) ).toBeVisible();
 
 		const site = await asSiteAdmin.goto( subsiteURL( target, 'wp-admin/options-general.php?page=zerospam-network-settings' ) );
-		expect( site?.status() ).toBe( 403 );
-		await expect( asSiteAdmin.getByText( /not allowed to access this page/ ) ).toBeVisible();
+		expect( REFUSED ).toContain( site?.status() );
+		await expect( asSiteAdmin.getByText( REFUSED_TEXT ) ).toBeVisible();
 	} );
 } );
