@@ -487,7 +487,14 @@ class Test_Rest_Settings_Schema extends TestCase {
 
 		$settings = self::by_key( Settings_Schema::get()['settings'] );
 
-		$this->assertSame( '<p>Hi <a href="https://example.com/">there</a>alert(1)</p><ul><li>One</li></ul>', $settings['zs_test_help']['html'] );
+		// Before WordPress 7.2 wp_kses() drops a script's tags and keeps its source as text; since then it drops both.
+		$this->assertContains(
+			$settings['zs_test_help']['html'],
+			array(
+				'<p>Hi <a href="https://example.com/">there</a>alert(1)</p><ul><li>One</li></ul>',
+				'<p>Hi <a href="https://example.com/">there</a></p><ul><li>One</li></ul>',
+			)
+		);
 		$this->assertSame( '', $settings['regenerate_honeypot']['html'] );
 		$this->assertNull( $settings['verify_comments']['html'] );
 	}
