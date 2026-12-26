@@ -130,6 +130,7 @@ abstract class TestCase extends WP_UnitTestCase {
 		'zerospam_not_spam_comment_honeypot',
 		'zerospam_onboarding',
 		'zerospam_onboarding_steps',
+		'zerospam_onboarding_lock',
 		'zerospam_proxy_detection_since',
 		'zerospam_settings_audit',
 		'zerospam_share_queue',

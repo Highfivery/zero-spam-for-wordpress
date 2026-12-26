@@ -560,10 +560,12 @@ class Migrations {
 	 * request inserts it. A lock older than MIGRATION_LOCK_TTL is stale (its
 	 * request died) and is replaced.
 	 *
+	 * @since 6.1.0 Public, for Onboarding::apply_recommended().
+	 *
 	 * @param string $name Lock option name.
 	 * @return bool Whether this request holds the lock.
 	 */
-	private static function acquire_lock( string $name ): bool {
+	public static function acquire_lock( string $name ): bool {
 		global $wpdb;
 
 		for ( $attempt = 0; $attempt < 2; $attempt++ ) {

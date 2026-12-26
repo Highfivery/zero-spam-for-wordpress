@@ -16,10 +16,11 @@ The `readme.txt` changelog (shown on WordPress.org) carries only the current min
   - **Floods.** At most 100 comments are held in 24 hours, none longer than 20,000 bytes; the rest get the block page.
   - **Privacy.** WordPress's personal data export and erasure leave spam out, so Zero Spam adds the comments it holds to both.
   - Uninstall removes the counts and the marks. Comments still in the spam folder stay, as ordinary spam.
-- **fix(setup):** a bulk activation and a network activation turn the recommended checks on. Both skip first-run setup, so every check stayed off until someone opened Zero Spam. `Onboarding::on_activation()` now leaves a flag, and `Onboarding::apply_recommended()` (`init`, priority 20) acts on it at the next page load, when every module has registered its settings.
-  - **Bulk.** The site gets what "Skip setup" applies. A setting the network has set stays the network's, and a site that already has settings is left alone.
-  - **Network.** The recommended switches are stored once, as network defaults without a lock, when the network has no settings yet. Sites without a value of their own follow them, new sites included.
-  - Nothing that sends visitor data to another service is turned on. Networks and sites activated before this version are not changed.
+- **fix(setup):** a bulk activation on the Plugins screen and a network activation turn the recommended checks on. Both skip first-run setup, so every check stayed off until someone opened Zero Spam. `Onboarding::on_activation()` now leaves a flag, and `Onboarding::apply_recommended()` (`init`, priority 20, one request at a time) acts on it at the next page load, when every module has registered its settings.
+  - **Bulk.** The site gets what "Skip setup" applies, without the two services below. A setting the network has set stays the network's. A site that stores any Zero Spam setting is left alone.
+  - **Network.** The recommended switches are stored once, as network defaults without a lock, so sites added later follow them too. Only on a network where neither the network nor any site stores a Zero Spam setting, and with at most 1,000 active sites. No email goes to the sites, and the audit log has one automatic entry.
+  - **Not turned on.** Enhanced Protection and Project Honeypot, which need a key, and Stop Forum Spam and data sharing, which are never recommended.
+  - **Limits.** On a network, checks for a form plugin are included only when that plugin is active on the main site or network-wide. `wp plugin activate` with several plugins still leaves first-run setup pending.
 - **fix(copy):** Enhanced Protection looks up IP addresses only, so the texts about it no longer promise email checks (level comparison, sidebar, Overview, Protection, Help and setup). The level list now counts five layers.
 - **fix(admin):** on WordPress 7.2 the level comparison showed `&lt;10 ms` as typed; it shows `<10 ms` again.
 - **chore(deprecated):** the 5.x admin AJAX actions, form handlers and settings links that were to go in 6.1.0 stay until 6.2.0.

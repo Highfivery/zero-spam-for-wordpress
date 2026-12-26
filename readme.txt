@@ -220,7 +220,7 @@ When you enter an API key for one of these services, the IP address of visitors 
 = v6.1.0 =
 
 * **feat(comments):** a comment that looks like spam is no longer thrown away. It waits under Comments › Spam for up to 30 days with the reason, and "Not Spam" brings a real one back. Your site counts how often that happens, so you can see which check is wrong. On by default, also on updated sites; one switch under Protection brings the old block page back.
-* **fix(setup):** activating Zero Spam together with other plugins, or for a whole multisite network, now turns the recommended checks on. Before, they stayed off until someone opened Zero Spam. Nothing that sends visitor data to another service is turned on. Sites that are already running are not changed.
+* **fix(setup):** activating Zero Spam together with other plugins on the Plugins screen, or for a whole new multisite network, now turns the recommended checks on. Before, they stayed off until someone opened Zero Spam. Services that need a key stay off until you turn them on. Sites and networks that already have Zero Spam settings are not changed.
 * **fix(copy):** Enhanced Protection looks up visitors' IP addresses, not email addresses. The texts about it now say so.
 
 = v6.0.4 =

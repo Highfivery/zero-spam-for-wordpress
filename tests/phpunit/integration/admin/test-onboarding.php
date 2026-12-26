@@ -12,6 +12,7 @@ use ZeroSpam\Core\Admin\Onboarding;
 use ZeroSpam\Core\Settings;
 use ZeroSpam\Includes\Migrations;
 use ZeroSpam\Includes\Network_Settings;
+use ZeroSpam\Includes\Network_Settings_Manager;
 use ZeroSpam\Tests\TestCase;
 
 /**
@@ -196,17 +197,61 @@ class Test_Onboarding extends TestCase {
 	}
 
 	/**
+	 * Services that need a key and get visitors' addresses wait for the owner,
+	 * also when a key is there already.
+	 */
+	public function test_bulk_activation_leaves_services_to_the_owner(): void {
+		$_REQUEST['action'] = 'activate-selected';
+		Onboarding::on_activation( false );
+		Onboarding::apply_recommended();
+
+		$this->assertSame( 'enabled', Settings::get_settings( 'verify_comments' ) );
+		$this->assertEmpty( Settings::get_settings( 'zerospam' ) );
+		$this->assertEmpty( Settings::get_settings( 'project_honeypot' ) );
+	}
+
+	/**
+	 * A site with only a module's settings (REST, WP-CLI or the network's
+	 * "Apply to sites" in 5.x) is not a new site.
+	 */
+	public function test_bulk_activation_keeps_a_site_with_module_settings(): void {
+		update_option( 'zero-spam-comments', array( 'verify_comments' => '' ) );
+		$_REQUEST['action'] = 'activate-selected';
+		Onboarding::on_activation( false );
+
+		$this->assertFalse( get_option( Onboarding::OPTION ) );
+	}
+
+	/**
+	 * Only one request applies them; another leaves the flag alone.
+	 */
+	public function test_apply_recommended_runs_in_one_request(): void {
+		$_REQUEST['action'] = 'activate-selected';
+		Onboarding::on_activation( false );
+		$this->assertTrue( Migrations::acquire_lock( Onboarding::LOCK_OPTION ) );
+
+		Onboarding::apply_recommended();
+		$this->assertFalse( Onboarding::is_configured() );
+		$this->assertSame( Onboarding::RECOMMENDED, get_option( Onboarding::OPTION ) );
+
+		delete_option( Onboarding::LOCK_OPTION );
+		Onboarding::apply_recommended();
+		$this->assertTrue( Onboarding::is_configured() );
+		$this->assertFalse( get_option( Onboarding::LOCK_OPTION ) );
+	}
+
+	/**
 	 * A network activation stores unlocked network defaults: existing and new
-	 * sites follow them, and a site keeps what it chose itself.
+	 * sites follow them. No site gets an email, and the audit log has one
+	 * automatic entry.
 	 *
 	 * @group ms-required
 	 */
 	public function test_network_activation_protects_every_site(): void {
-		delete_site_option( Network_Settings::META_KEY );
-		$own = self::factory()->blog->create();
-		switch_to_blog( $own );
-		update_option( 'zero-spam-comments', array( 'verify_comments' => '' ) );
-		restore_current_blog();
+		update_site_option( Network_Settings::META_KEY, array( 'settings' => array() ) );
+		$site = self::factory()->blog->create();
+		reset_phpmailer_instance();
+		wp_set_current_user( self::factory()->user->create() );
 
 		zerospam_plugin_activation( true );
 		$this->assertSame( Onboarding::RECOMMENDED_NETWORK, get_option( Onboarding::OPTION ) );
@@ -216,21 +261,62 @@ class Test_Onboarding extends TestCase {
 		$store = get_site_option( Network_Settings::META_KEY );
 		$this->assertSame( 'enabled', $store['settings']['verify_comments']['value'] );
 		$this->assertFalse( $store['settings']['verify_comments']['locked'] );
-		$this->assertArrayNotHasKey( 'share_data', $store['settings'] );
-		$this->assertArrayNotHasKey( 'stop_forum_spam', $store['settings'] );
-		$this->assertArrayNotHasKey( 'comment_spam_message', $store['settings'] );
+		foreach ( array( 'share_data', 'stop_forum_spam', 'zerospam', 'project_honeypot', 'widget_enabled', 'comment_spam_message' ) as $key ) {
+			$this->assertArrayNotHasKey( $key, $store['settings'] );
+		}
 
 		$this->assertSame( 'enabled', Settings::get_settings( 'verify_login' ), 'The main site.' );
+		foreach ( array( $site, self::factory()->blog->create() ) as $id ) {
+			switch_to_blog( $id );
+			$this->assertSame( 'enabled', Settings::get_settings( 'verify_comments' ) );
+			restore_current_blog();
+		}
 
-		$new = self::factory()->blog->create();
-		switch_to_blog( $new );
-		$this->assertSame( 'enabled', Settings::get_settings( 'verify_comments' ), 'A site added later.' );
-		restore_current_blog();
+		$this->assertFalse( tests_retrieve_phpmailer_instance()->get_sent(), 'No site is emailed.' );
 
+		$admin = self::factory()->user->create();
+		grant_super_admin( $admin );
+		wp_set_current_user( $admin );
+		$log = array_values(
+			array_filter(
+				( new Network_Settings_Manager() )->get_audit_log(),
+				static fn( $row ) => 'migrate' === ( (array) $row )['action_type']
+			)
+		);
+		$this->assertCount( 1, $log );
+		$row = (array) $log[0];
+		$this->assertSame( 0, (int) $row['user_id'] );
+		$this->assertSame( '', $row['user_login'] );
+		$this->assertSame( '', $row['ip_address'] );
+	}
+
+	/**
+	 * A network where one site already runs Zero Spam is left as it is.
+	 *
+	 * @group ms-required
+	 */
+	public function test_network_activation_leaves_running_sites_alone(): void {
+		delete_site_option( Network_Settings::META_KEY );
+		$own = self::factory()->blog->create();
 		switch_to_blog( $own );
-		$this->assertFalse( Settings::get_settings( 'verify_comments' ), 'The site turned it off itself.' );
-		$this->assertSame( 'enabled', Settings::get_settings( 'verify_login' ) );
+		update_option( 'zero-spam-comments', array( 'verify_comments' => 'enabled' ) );
 		restore_current_blog();
+
+		Onboarding::on_activation( true );
+		$this->assertFalse( get_option( Onboarding::OPTION ) );
+	}
+
+	/**
+	 * Network settings of 5.x that are not merged yet count as settings.
+	 *
+	 * @group ms-required
+	 */
+	public function test_network_activation_waits_for_old_network_settings(): void {
+		delete_site_option( Network_Settings::META_KEY );
+		update_site_option( Migrations::LEGACY_NETWORK_OPTION, array( 'verify_login' => '' ) );
+		Onboarding::on_activation( true );
+		$this->assertFalse( get_option( Onboarding::OPTION ) );
+		delete_site_option( Migrations::LEGACY_NETWORK_OPTION );
 	}
 
 	/**
