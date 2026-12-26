@@ -111,6 +111,9 @@ class Plugin {
 		// Migrations — runs one-time data migrations on plugin update.
 		new \ZeroSpam\Includes\Migrations();
 
+		// Recommended settings after a bulk or network activation, once every module and migration has run.
+		add_action( 'init', array( \ZeroSpam\Core\Admin\Onboarding::class, 'apply_recommended' ), 20 );
+
 		// Site security.
 		new \ZeroSpam\Modules\Security\Security();
 

@@ -10,12 +10,18 @@ declare( strict_types=1 );
 namespace ZeroSpam\Core\Admin;
 
 use ZeroSpam\Core\Admin_Safe_IPs;
+use ZeroSpam\Core\Settings;
+use ZeroSpam\Core\Settings_Schema;
 use ZeroSpam\Core\User;
+use ZeroSpam\Includes\Network_Settings;
+use ZeroSpam\Includes\Settings_Resolver;
 
 // Security Note: Blocks direct access to the plugin PHP files.
 defined( 'ABSPATH' ) || die();
 
 /**
+ * First-run setup, and the recommended settings where nobody sees the setup.
+ *
  * Two site flags for the 6.0 admin:
  *
  * - `zerospam_onboarding` = `pending`: a fresh install whose administrator
@@ -24,6 +30,9 @@ defined( 'ABSPATH' ) || die();
  *   activated on its own (not network-wide, not in a bulk activation).
  *   The Overview shows the setup instead while it is set; finishing or
  *   skipping the setup removes it (`zero-spam/v1/ui/onboarding`).
+ *   Activated in bulk or network-wide, the same option holds
+ *   `recommended` or `recommended-network` until the next page load,
+ *   when apply_recommended() turns the recommended checks on.
  * - `zerospam_whats_new` = `6.0.0`: a site upgraded from 5.x, set by the
  *   `v6_whats_new` migration. The Overview then shows the "What's new in
  *   6.0" tile to each administrator until they dismiss it (the per-user
@@ -56,6 +65,26 @@ final class Onboarding {
 	 * @var string
 	 */
 	const PENDING = 'pending';
+
+	/**
+	 * Value of OPTION after a bulk activation: the next page load applies
+	 * the recommended settings to this site.
+	 *
+	 * @since 6.1.0
+	 *
+	 * @var string
+	 */
+	const RECOMMENDED = 'recommended';
+
+	/**
+	 * Value of OPTION after a network activation (on the site it ran on):
+	 * the next page load there stores the recommended network defaults.
+	 *
+	 * @since 6.1.0
+	 *
+	 * @var string
+	 */
+	const RECOMMENDED_NETWORK = 'recommended-network';
 
 	/**
 	 * Site option naming the release whose "What's new" panel to show.
@@ -94,18 +123,26 @@ final class Onboarding {
 	const SETUP_HEADER = 'HTTP_X_ZEROSPAM_SETUP';
 
 	/**
-	 * Activation: flags a fresh install for first-run setup.
+	 * Activation: flags a fresh install for first-run setup, or for the
+	 * recommended settings.
 	 *
-	 * Only when the plugin was activated on this site alone (a network
-	 * activation covers sites nobody is looking at; a bulk activation
+	 * The setup is only for a plugin activated on this site alone. A network
+	 * activation covers sites nobody is looking at, and a bulk activation
 	 * leaves the administrator on the Plugins screen with other plugins to
-	 * set up) and the site has never stored Zero Spam settings (a
-	 * reactivation keeps its configuration).
+	 * set up, so those get the recommended settings on the next page load
+	 * (before 6.1.0 their checks stayed off). Never when the site, or for a
+	 * network activation the network, has stored Zero Spam settings: a
+	 * reactivation keeps its configuration.
+	 *
+	 * @since 6.1.0 Flags bulk and network activations for the recommended settings.
 	 *
 	 * @param bool $network_wide Whether the plugin is being network activated.
 	 */
 	public static function on_activation( bool $network_wide ): void {
-		if ( $network_wide || self::is_bulk_activation() ) {
+		if ( $network_wide ) {
+			if ( is_multisite() && ! self::network_has_settings() ) {
+				update_option( self::OPTION, self::RECOMMENDED_NETWORK, true );
+			}
 			return;
 		}
 
@@ -113,7 +150,63 @@ final class Onboarding {
 			return;
 		}
 
-		update_option( self::OPTION, self::PENDING, true );
+		update_option( self::OPTION, self::is_bulk_activation() ? self::RECOMMENDED : self::PENDING, true );
+	}
+
+	/**
+	 * Applies the recommended settings a bulk or network activation left to
+	 * the next page load (`init`): only then are every module's settings
+	 * registered, those of plugins activated in the same request included.
+	 *
+	 * They are the settings "Skip setup" applies. None of them sends visitor
+	 * data to another service (WordPress.org guideline 7).
+	 *
+	 * @since 6.1.0
+	 */
+	public static function apply_recommended(): void {
+		$flag = get_option( self::OPTION );
+
+		if ( self::RECOMMENDED === $flag ) {
+			if ( ! self::is_configured() ) {
+				// What the network has set, locked or not, stays the network's.
+				Settings::auto_configure( array_map( 'strval', array_keys( Network_Settings::cached_without_lists()['settings'] ) ) );
+			}
+			delete_option( self::OPTION );
+		} elseif ( self::RECOMMENDED_NETWORK === $flag ) {
+			if ( is_multisite() && ! self::network_has_settings() ) {
+				self::recommend_to_network();
+			}
+			delete_option( self::OPTION );
+		}
+	}
+
+	/**
+	 * Whether the network administrator has stored any network setting.
+	 */
+	private static function network_has_settings(): bool {
+		$store = Settings_Schema::normalize_network_store( get_site_option( Network_Settings::META_KEY, array() ) );
+
+		return ! empty( $store['settings'] );
+	}
+
+	/**
+	 * Stores the recommended switches as network defaults, not locked: every
+	 * site without its own value follows them, sites added later included,
+	 * and the network administrator changes them in one place. Only
+	 * switches: the other settings' own defaults are the recommended values,
+	 * and a message stored here would reach every site in one language.
+	 */
+	private static function recommend_to_network(): void {
+		$modules = array();
+		foreach ( Settings::get_settings_without_lists() as $key => $setting ) {
+			if ( 'checkbox' === ( $setting['type'] ?? '' ) && 'enabled' === ( $setting['recommended'] ?? null ) && ! empty( $setting['module'] ) ) {
+				$modules[ $setting['module'] ][ $key ] = 'enabled';
+			}
+		}
+
+		foreach ( $modules as $module => $values ) {
+			Settings_Resolver::update_settings( $module, 'network', $values );
+		}
 	}
 
 	/**

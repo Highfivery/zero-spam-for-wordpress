@@ -9,12 +9,15 @@ declare( strict_types=1 );
 
 use ZeroSpam\Core\Admin\Admin_App;
 use ZeroSpam\Core\Admin\Onboarding;
+use ZeroSpam\Core\Settings;
 use ZeroSpam\Includes\Migrations;
+use ZeroSpam\Includes\Network_Settings;
 use ZeroSpam\Tests\TestCase;
 
 /**
  * First-run setup is flagged by the activation hook only on a fresh install
- * activated on its own (not network-wide, not in a bulk activation); the
+ * activated on its own; a bulk or network activation gets the recommended
+ * settings on the next page load instead. The
  * Overview then shows the setup (and preloads what it needs), the legacy
  * welcome notice stays away, and the ui/onboarding route ends it. The
  * v6_whats_new migration flags upgraded sites only, and can run again.
@@ -129,6 +132,133 @@ class Test_Onboarding extends TestCase {
 		Onboarding::on_activation( true );
 		$this->assertFalse( Onboarding::is_pending() );
 		restore_current_blog();
+	}
+
+	/**
+	 * A bulk activation turns the recommended checks on at the next page
+	 * load, without anything that sends visitor data to another service.
+	 */
+	public function test_bulk_activation_applies_the_recommended_settings(): void {
+		$_REQUEST['action'] = 'activate-selected';
+		zerospam_plugin_activation( false );
+		$this->assertSame( Onboarding::RECOMMENDED, get_option( Onboarding::OPTION ) );
+		$this->assertFalse( Settings::get_settings( 'verify_comments' ), 'Nothing is applied while plugins are still being activated.' );
+
+		Onboarding::apply_recommended();
+
+		foreach ( array( 'verify_comments', 'verify_login', 'verify_registrations' ) as $key ) {
+			$this->assertSame( 'enabled', Settings::get_settings( $key ), $key );
+		}
+		$this->assertEmpty( Settings::get_settings( 'share_data' ) );
+		$this->assertEmpty( Settings::get_settings( 'stop_forum_spam' ) );
+		$this->assertFalse( get_option( Onboarding::OPTION ) );
+		$this->assertTrue( Onboarding::is_configured() );
+	}
+
+	/**
+	 * Settings the owner saved before the next page load are kept, and a
+	 * site that has settings is never flagged.
+	 */
+	public function test_bulk_activation_keeps_the_owners_settings(): void {
+		$_REQUEST['action'] = 'activate-selected';
+		Onboarding::on_activation( false );
+		update_option( 'zerospam_configured', 1 );
+		update_option( 'zero-spam-comments', array( 'verify_comments' => '' ) );
+
+		Onboarding::apply_recommended();
+
+		$this->assertFalse( Settings::get_settings( 'verify_comments' ) );
+		$this->assertFalse( get_option( Onboarding::OPTION ) );
+
+		update_option( 'zero-spam-settings', array( 'log_blocked_ips' => '' ) );
+		Onboarding::on_activation( false );
+		$this->assertFalse( get_option( Onboarding::OPTION ) );
+	}
+
+	/**
+	 * Neither a page load without a flag nor a pending setup applies anything.
+	 */
+	public function test_apply_recommended_leaves_other_sites_alone(): void {
+		Onboarding::apply_recommended();
+		$this->assertFalse( Onboarding::is_configured() );
+
+		Onboarding::on_activation( false );
+		Onboarding::apply_recommended();
+		$this->assertTrue( Onboarding::is_pending() );
+		$this->assertFalse( Onboarding::is_configured() );
+	}
+
+	/**
+	 * It runs on init, after the migrations.
+	 */
+	public function test_apply_recommended_is_hooked(): void {
+		$this->assertSame( 20, has_action( 'init', array( Onboarding::class, 'apply_recommended' ) ) );
+	}
+
+	/**
+	 * A network activation stores unlocked network defaults: existing and new
+	 * sites follow them, and a site keeps what it chose itself.
+	 *
+	 * @group ms-required
+	 */
+	public function test_network_activation_protects_every_site(): void {
+		delete_site_option( Network_Settings::META_KEY );
+		$own = self::factory()->blog->create();
+		switch_to_blog( $own );
+		update_option( 'zero-spam-comments', array( 'verify_comments' => '' ) );
+		restore_current_blog();
+
+		zerospam_plugin_activation( true );
+		$this->assertSame( Onboarding::RECOMMENDED_NETWORK, get_option( Onboarding::OPTION ) );
+		Onboarding::apply_recommended();
+		$this->assertFalse( get_option( Onboarding::OPTION ) );
+
+		$store = get_site_option( Network_Settings::META_KEY );
+		$this->assertSame( 'enabled', $store['settings']['verify_comments']['value'] );
+		$this->assertFalse( $store['settings']['verify_comments']['locked'] );
+		$this->assertArrayNotHasKey( 'share_data', $store['settings'] );
+		$this->assertArrayNotHasKey( 'stop_forum_spam', $store['settings'] );
+		$this->assertArrayNotHasKey( 'comment_spam_message', $store['settings'] );
+
+		$this->assertSame( 'enabled', Settings::get_settings( 'verify_login' ), 'The main site.' );
+
+		$new = self::factory()->blog->create();
+		switch_to_blog( $new );
+		$this->assertSame( 'enabled', Settings::get_settings( 'verify_comments' ), 'A site added later.' );
+		restore_current_blog();
+
+		switch_to_blog( $own );
+		$this->assertFalse( Settings::get_settings( 'verify_comments' ), 'The site turned it off itself.' );
+		$this->assertSame( 'enabled', Settings::get_settings( 'verify_login' ) );
+		restore_current_blog();
+	}
+
+	/**
+	 * A network with settings of its own keeps them, and a bulk activation on
+	 * one of its sites follows them.
+	 *
+	 * @group ms-required
+	 */
+	public function test_network_settings_are_kept(): void {
+		$store = array(
+			'settings' => array(
+				'verify_comments' => array(
+					'value'  => '',
+					'locked' => false,
+				),
+			),
+		);
+		update_site_option( Network_Settings::META_KEY, $store );
+
+		Onboarding::on_activation( true );
+		$this->assertFalse( get_option( Onboarding::OPTION ) );
+
+		$_REQUEST['action'] = 'activate-selected';
+		Onboarding::on_activation( false );
+		Onboarding::apply_recommended();
+		$this->assertFalse( Settings::get_settings( 'verify_comments' ) );
+		$this->assertSame( 'enabled', Settings::get_settings( 'verify_login' ) );
+		$this->assertSame( $store, get_site_option( Network_Settings::META_KEY ) );
 	}
 
 	/**

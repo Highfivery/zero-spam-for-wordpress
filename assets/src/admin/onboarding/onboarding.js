@@ -239,7 +239,7 @@ function LevelStep( { state, dispatch, keyInput, configured } ) {
 					<div className="zs-ocard-d" id="zs-ob-level-enhanced-d">
 						<p className="zs-ocard-p">
 							{ __(
-								"Everything in Basic, plus real-time checks against Zero Spam's IP and email database from 30,000+ sites.",
+								"Everything in Basic, plus real-time checks against Zero Spam's IP database from 30,000+ sites.",
 								'zero-spam'
 							) }
 						</p>

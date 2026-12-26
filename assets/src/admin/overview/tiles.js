@@ -497,16 +497,7 @@ export function EnhancedTile( { total } ) {
 						<Icon name="hub" size="sm" />
 						<span>
 							{ __(
-								'Real-time checks against one of the largest malicious IP and email databases',
-								'zero-spam'
-							) }
-						</span>
-					</li>
-					<li>
-						<Icon name="mail" size="sm" />
-						<span>
-							{ __(
-								'Blocks email addresses reported for spam',
+								'Real-time checks against one of the largest malicious IP databases',
 								'zero-spam'
 							) }
 						</span>
@@ -888,8 +879,7 @@ export function LevelTile() {
 			true,
 			__( 'Your own IP, location, email and word rules', 'zero-spam' ),
 		],
-		[ false, __( 'Zero Spam IP and email reputation', 'zero-spam' ) ],
-		[ false, __( 'Reported spam email blocking', 'zero-spam' ) ],
+		[ false, __( 'Zero Spam IP reputation', 'zero-spam' ) ],
 	];
 
 	return (
@@ -897,7 +887,7 @@ export function LevelTile() {
 			<TileHead
 				eyebrow={ __( 'Protection level', 'zero-spam' ) }
 				id="zs-lv-h"
-				title={ __( 'Basic covers 4 of 6 layers', 'zero-spam' ) }
+				title={ __( 'Basic covers 4 of 5 layers', 'zero-spam' ) }
 			/>
 			<ul className="zs-levels">
 				{ layers.map( ( [ yes, text ] ) => (
