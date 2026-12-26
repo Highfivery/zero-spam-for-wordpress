@@ -25,6 +25,43 @@ class GravityForms {
 	public function __construct() {
 		add_filter( 'zerospam_settings', array( $this, 'settings' ), 10, 2 );
 		add_action( 'init', array( $this, 'init' ) );
+		add_filter( 'zerospam_log_secret_fields', array( $this, 'secret_fields' ), 10, 3 );
+	}
+
+	/**
+	 * Names the password and card fields of the logged form, which Gravity Forms submits as `input_{id}`.
+	 *
+	 * Runs for each blocked submission, and for entries logged before 6.0.4.
+	 *
+	 * @since 6.0.4
+	 *
+	 * @param string[] $names   Names of the fields that must not be logged.
+	 * @param string   $type    Log type.
+	 * @param array    $details Details of the detection.
+	 * @return string[]
+	 */
+	public function secret_fields( $names, $type, $details ) {
+		if ( 'gravityforms' !== $type || empty( $details['gform_submit'] ) || ! is_scalar( $details['gform_submit'] ) || ! class_exists( '\\GFAPI' ) ) {
+			return $names;
+		}
+
+		$form = \GFAPI::get_form( absint( $details['gform_submit'] ) );
+
+		foreach ( is_array( $form ) && ! empty( $form['fields'] ) ? $form['fields'] : array() as $field ) {
+			if ( ! is_object( $field ) || empty( $field->id ) || ! in_array( $field->type ?? '', \ZeroSpam\Includes\Log_Privacy::SECRET_TYPES, true ) ) {
+				continue;
+			}
+
+			// Also its parts: the confirmation, or the number, date and code of a card.
+			$prefix = 'input_' . $field->id;
+			foreach ( array_keys( $details ) as $name ) {
+				if ( $prefix === $name || 0 === strpos( (string) $name, $prefix . '_' ) ) {
+					$names[] = (string) $name;
+				}
+			}
+		}
+
+		return $names;
 	}
 
 	/**

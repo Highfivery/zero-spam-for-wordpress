@@ -2,6 +2,12 @@
 
 The `readme.txt` changelog (shown on WordPress.org) carries only the current minor series. This file carries the full release history, newest first.
 
+## v6.0.4
+
+- **security(log):** passwords and card details are removed from a detection before it is stored. `DB::log()` passes the details through the new `Includes\Log_Privacy`, which replaces a value with `[removed]` when the field's name says what it holds (`password`, `user_pass`, `card_number`, …), when the details carry the field's type (WPForms), or when the form plugin's module names it: Gravity Forms, Formidable, Fluent Forms and Elementor Pro fields are looked up in the form, since `input_5` says nothing. JSON inside a value is cleaned too, and so is the query string of the page address. A blocked WooCommerce registration was logged with the whole posted form, including the password on stores that let customers choose one; GiveWP and the form plugins could log one the same way. Reports to zerospam.org never held these fields. Other plugins can name fields with the new filter `zerospam_log_secret_fields`.
+- **security(log):** the run-once migration `log_secrets` cleans entries logged by earlier versions, each site its own log, at most 500 entries or one second per request, one request at a time. An entry over 1 MB is emptied instead of read. This also covers checkouts logged before 6.0.2. Forms changed or deleted since, or whose plugin is inactive, are cleaned by field name and type only. Database backups are not changed.
+- **fix(email):** `Utilities::is_email()` accepts a domain without a mail server when it has an IPv4 or an IPv6 address; it required both. A DNS server that does not answer no longer makes the address invalid.
+
 ## v6.0.3
 
 - **chore:** the plugin's author is now named Highfivery LLC, the legal entity that publishes Zero Spam, instead of Highfivery Studio: the `Author` header (shown in the Plugins screen and on WordPress.org), the file docblock, `composer.json` authors, and README, CONTRIBUTING and SECURITY. Contact addresses and links are unchanged.

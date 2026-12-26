@@ -25,6 +25,34 @@ class Formidable {
 	public function __construct() {
 		add_filter( 'zerospam_settings', array( $this, 'settings' ), 10, 1 );
 		add_action( 'init', array( $this, 'init' ) );
+		add_filter( 'zerospam_log_secret_fields', array( $this, 'secret_fields' ), 10, 3 );
+	}
+
+	/**
+	 * Names the password and card fields of the logged form, which Formidable submits by their ID.
+	 *
+	 * Runs for each blocked submission, and for entries logged before 6.0.4.
+	 *
+	 * @since 6.0.4
+	 *
+	 * @param string[] $names   Names of the fields that must not be logged.
+	 * @param string   $type    Log type.
+	 * @param array    $details Details of the detection.
+	 * @return string[]
+	 */
+	public function secret_fields( $names, $type, $details ) {
+		if ( 'formidable' !== $type || empty( $details['form_id'] ) || ! is_scalar( $details['form_id'] ) || ! class_exists( '\\FrmField' ) ) {
+			return $names;
+		}
+
+		foreach ( (array) \FrmField::get_all_for_form( absint( $details['form_id'] ), '', 'include' ) as $field ) {
+			if ( is_object( $field ) && ! empty( $field->id ) && in_array( $field->type ?? '', \ZeroSpam\Includes\Log_Privacy::SECRET_TYPES, true ) ) {
+				$names[] = (string) $field->id;
+				$names[] = 'conf_' . $field->id;
+			}
+		}
+
+		return $names;
 	}
 
 	/**

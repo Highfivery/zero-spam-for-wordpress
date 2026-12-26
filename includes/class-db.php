@@ -541,13 +541,18 @@ class DB {
 			return false;
 		}
 
+		// Passwords and card details never reach the log.
+		if ( is_array( $details ) ) {
+			$details = Log_Privacy::redact( (string) $type, $details );
+		}
+
 		// Sanitize details array.
 		$details = \ZeroSpam\Core\Utilities::sanitize_array( $details );
 		$record  = array(
 			'user_ip'         => \ZeroSpam\Core\User::get_ip(),
 			'log_type'        => sanitize_text_field( $type ),
 			'date_recorded'   => current_time( 'mysql' ),
-			'page_url'        => $page_url,
+			'page_url'        => Log_Privacy::redact_url( $page_url ),
 			'submission_data' => wp_json_encode( $details ),
 		);
 

@@ -206,6 +206,12 @@ action. `Registration::is_spam()` is the shared check, log and share.
 - `API_Usage_Tracker` stores an endpoint's address only, and no parameters on
   cache hits: request URLs carry the license key and visitor data, which must
   not reach the usage table. Report calls are not tracked (they use no queries).
+- Passwords and card details never reach the log (6.0.4): `DB::log()` runs
+  `Includes\Log_Privacy::redact()` on every detection. A module for a form
+  plugin whose field names say nothing (`input_5`) adds a
+  `zerospam_log_secret_fields` callback that reads the password and card
+  fields from the form, using the logged details alone: the `log_secrets`
+  migration calls it for old entries too.
 - Logged submission data is sanitized on write (keys and values) and must be
   escaped on read: it has carried a stored XSS before (CVE-2026-96752).
   The REST routes (`activity/{id}`) return it as stored; the client escapes

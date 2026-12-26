@@ -1,6 +1,7 @@
 <?php
 /**
- * Stubs for ZeroSpam\Core: checkdnsrr() in Utilities::is_email(), and
+ * Stubs for ZeroSpam\Core: checkdnsrr() and dns_get_record() in
+ * Utilities::is_email(), and
  * headers_sent() and setcookie() in Access rescue mode (under the CLI,
  * headers_sent() is true once PHPUnit prints, which would skip the cookie).
  *
@@ -28,6 +29,20 @@ function checkdnsrr( string $hostname, string $type = 'MX' ): bool {
 	Stubs::$dns_lookups[] = 'checkdnsrr ' . $hostname . ' ' . $type;
 
 	return Stubs::$dns_checks[ $hostname . '|' . strtoupper( $type ) ] ?? true;
+}
+
+/**
+ * Stub for dns_get_record(): answers from Stubs::$dns_records, no records by
+ * default; a "host|type" listed in Stubs::$dns_failures gets no answer.
+ *
+ * @param string $hostname Host name.
+ * @param int    $type     Record type.
+ * @return array<int, array<string, mixed>>|false
+ */
+function dns_get_record( string $hostname, int $type = DNS_ANY ) {
+	Stubs::$dns_lookups[] = 'dns_get_record ' . $hostname . ' ' . $type;
+
+	return in_array( $hostname . '|' . $type, Stubs::$dns_failures, true ) ? false : ( Stubs::$dns_records[ $hostname ] ?? array() );
 }
 
 /**
