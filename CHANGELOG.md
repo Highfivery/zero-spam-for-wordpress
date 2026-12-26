@@ -21,6 +21,7 @@ The `readme.txt` changelog (shown on WordPress.org) carries only the current min
   - **Network.** The recommended switches are stored once, as network defaults without a lock, when the network has no settings yet. Sites without a value of their own follow them, new sites included.
   - Nothing that sends visitor data to another service is turned on. Networks and sites activated before this version are not changed.
 - **fix(copy):** Enhanced Protection looks up IP addresses only, so the texts about it no longer promise email checks (level comparison, sidebar, Overview, Protection, Help and setup). The level list now counts five layers.
+- **fix(admin):** on WordPress 7.2 the level comparison showed `&lt;10 ms` as typed; it shows `<10 ms` again.
 - **chore(deprecated):** the 5.x admin AJAX actions, form handlers and settings links that were to go in 6.1.0 stay until 6.2.0.
 
 ## v6.0.4

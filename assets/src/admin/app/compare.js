@@ -309,8 +309,9 @@ export function CompareDrawer() {
 				<li>
 					<span className="zs-pdot" aria-hidden="true" />
 					{ createInterpolateElement(
-						__( '<b>&lt;10 ms</b> per check', 'zero-spam' ),
-						{ b: <b /> }
+						/* translators: <time/> is a duration, "<10 ms". */
+						__( '<time/> per check', 'zero-spam' ),
+						{ time: <b>{ '<10 ms' }</b> }
 					) }
 				</li>
 			</ul>
