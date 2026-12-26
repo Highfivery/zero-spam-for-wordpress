@@ -60,6 +60,13 @@ final class Stubs {
 	public static array $dns_records = array();
 
 	/**
+	 * Lookups, as "host|type", for which dns_get_record() gets no answer from the DNS server.
+	 *
+	 * @var string[]
+	 */
+	public static array $dns_failures = array();
+
+	/**
 	 * DNS lookups the plugin made, as "function host TYPE".
 	 *
 	 * @var string[]
@@ -93,6 +100,7 @@ final class Stubs {
 		self::$headers      = array();
 		self::$dns_checks   = array();
 		self::$dns_records  = array();
+		self::$dns_failures = array();
 		self::$dns_lookups  = array();
 	}
 }

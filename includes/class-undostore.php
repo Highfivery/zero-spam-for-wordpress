@@ -220,6 +220,15 @@ final class Undo_Store {
 			$rows = self::without_existing_blocks( $table, $rows );
 		}
 
+		// Rows deleted just before the update to 6.0.4 may still hold a password.
+		if ( 'activity' === $kind ) {
+			foreach ( $rows as $index => $row ) {
+				if ( isset( $row['submission_data'] ) && is_string( $row['submission_data'] ) ) {
+					$rows[ $index ]['submission_data'] = Log_Privacy::redact_stored( (string) ( $row['log_type'] ?? '' ), $row['submission_data'] );
+				}
+			}
+		}
+
 		$restored = 0;
 		foreach ( array_chunk( $rows, 100 ) as $chunk ) {
 			$restored += self::insert_rows( $table, $columns, $chunk );

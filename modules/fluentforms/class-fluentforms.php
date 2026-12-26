@@ -20,6 +20,46 @@ class FluentForms {
 	public function __construct() {
 		add_filter( 'zerospam_settings', array( $this, 'settings' ), 10, 1 );
 		add_action( 'init', array( $this, 'init' ) );
+		add_filter( 'zerospam_log_secret_fields', array( $this, 'secret_fields' ), 10, 3 );
+	}
+
+	/**
+	 * Names the password fields of the logged form, which the form's owner can give any name.
+	 *
+	 * Runs for each blocked submission, and for entries logged before 6.0.4.
+	 *
+	 * @since 6.0.4
+	 *
+	 * @param string[] $names   Names of the fields that must not be logged.
+	 * @param string   $type    Log type.
+	 * @param array    $details Details of the detection.
+	 * @return string[]
+	 */
+	public function secret_fields( $names, $type, $details ) {
+		if ( 'fluent_form' !== $type || empty( $details['form']['id'] ) || ! is_scalar( $details['form']['id'] ) ) {
+			return $names;
+		}
+
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Fluent Forms' own table, by primary key, only for a blocked submission.
+		$fields = json_decode( (string) $wpdb->get_var( $wpdb->prepare( 'SELECT `form_fields` FROM %i WHERE `id` = %d', $wpdb->prefix . 'fluentform_forms', absint( $details['form']['id'] ) ) ), true );
+
+		if ( is_array( $fields ) ) {
+			// Fields can sit inside columns and other containers.
+			$pending = array( $fields );
+			while ( $pending ) {
+				$item = array_pop( $pending );
+
+				if ( isset( $item['element'], $item['attributes']['name'] ) && 'input_password' === $item['element'] && is_string( $item['attributes']['name'] ) ) {
+					$names[] = $item['attributes']['name'];
+				}
+
+				$pending = array_merge( $pending, array_values( array_filter( $item, 'is_array' ) ) );
+			}
+		}
+
+		return $names;
 	}
 
 	/**
