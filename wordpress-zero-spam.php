@@ -5,7 +5,7 @@
  * @package    ZeroSpam
  * @subpackage WordPress
  * @since      5.0.0
- * @author     Highfivery LLC <studio@highfivery.com>
+ * @author     Highfivery LLC <info@zerospam.org>
  * @copyright  2026 Highfivery LLC
  * @license    GPL-2.0-or-later
  *
