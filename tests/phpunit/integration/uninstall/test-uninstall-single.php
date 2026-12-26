@@ -94,6 +94,8 @@ class Test_Uninstall_Single extends TestCase {
 		foreach ( self::PLUGIN_USER_META as $meta_key ) {
 			update_user_meta( $user_id, $meta_key, time() );
 		}
+		$comment_id = self::factory()->comment->create( array( 'comment_approved' => 'spam' ) );
+		add_comment_meta( $comment_id, '_zerospam_held', array( 'honeypot' ) );
 		$log_file = self::error_log_file();
 		wp_mkdir_p( dirname( $log_file ) );
 		file_put_contents( $log_file, "203.0.113.10 seeded\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Seeds a fixture file.
@@ -152,6 +154,10 @@ class Test_Uninstall_Single extends TestCase {
 				$left[] = "user meta {$meta_key}";
 			}
 		}
+		if ( '' !== get_comment_meta( $comment_id, '_zerospam_held', true ) ) {
+			$left[] = 'comment meta _zerospam_held';
+		}
+		$this->assertNotNull( get_comment( $comment_id ), 'The comment belongs to the site.' );
 		if ( file_exists( $log_file ) ) {
 			$left[] = 'error log uploads/zerospam.log';
 			wp_delete_file( $log_file );

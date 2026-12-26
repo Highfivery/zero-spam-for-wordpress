@@ -2,6 +2,21 @@
 
 The `readme.txt` changelog (shown on WordPress.org) carries only the current minor series. This file carries the full release history, newest first.
 
+## Unreleased
+
+- **feat(comments):** detected comments are saved in WordPress's spam folder instead of being refused.
+  - **Setting.** `comment_spam_folder` ("Keep detected comments in the spam folder"), on unless turned off, also on updated sites. Off brings back the 403 block page and saves nothing. Logging and sharing are the same either way.
+  - **Holding.** The comment gets the status `spam` through `pre_comment_approved` and the failed checks in the comment meta `_zerospam_held`. WordPress sends no email for spam. The status WordPress would have given it is kept in core's `_wp_trash_meta_status`, so "Not Spam" publishes it, or leaves it pending where the site's own rules ask for approval. Restored without a moderator, as another anti-spam plugin can do, it is always pending.
+  - **The commenter** gets a 200 page that says the comment is waiting for a check (new Block_Page template `comment-held`).
+  - **A second try.** The same comment sent again is accepted when it passes the checks, and replaces the held copy. Detected again, it is a duplicate as before.
+  - **Signed-in users.** A comment sent over XML-RPC by a signed-in user is no longer checked, as comments of signed-in users on the site never were.
+  - **Review.** The spam list has a column with the reason in plain words.
+  - **Counting.** Each held comment restored by a moderator counts once, in total and per failed check, in the non-autoloaded options `zerospam_not_spam_comment` and `zerospam_not_spam_comment_{check}`. Nothing is sent.
+  - **Expiry.** Held comments are kept for up to 30 days and deleted on core's daily `wp_scheduled_delete`, which itself never deletes spam. Other spam is never touched.
+  - **Floods.** At most 100 comments are held in 24 hours, none longer than 20,000 bytes; the rest get the block page.
+  - **Privacy.** WordPress's personal data export and erasure leave spam out, so Zero Spam adds the comments it holds to both.
+  - Uninstall removes the counts and the marks. Comments still in the spam folder stay, as ordinary spam.
+
 ## v6.0.4
 
 - **security(log):** passwords and card details are removed from a detection before it is stored. `DB::log()` passes the details through the new `Includes\Log_Privacy`, which replaces a value with `[removed]` when the field's name says what it holds (`password`, `user_pass`, `card_number`, …), when the details carry the field's type (WPForms), or when the form plugin's module names it: Gravity Forms, Formidable, Fluent Forms and Elementor Pro fields are looked up in the form, since `input_5` says nothing. JSON inside a value is cleaned too, and so is the query string of the page address. A blocked WooCommerce registration was logged with the whole posted form, including the password on stores that let customers choose one; GiveWP and the form plugins could log one the same way. Reports to zerospam.org never held these fields. Other plugins can name fields with the new filter `zerospam_log_secret_fields`.

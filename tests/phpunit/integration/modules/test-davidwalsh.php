@@ -128,6 +128,7 @@ class Test_DavidWalsh extends TestCase {
 	 */
 	public function test_comment_with_an_expired_key_is_blocked_and_logged_with_the_reason(): void {
 		$this->set_setting( 'log_blocked_comments', 'enabled', 'comments' );
+		$this->set_setting( 'comment_spam_folder', 'disabled', 'comments' );
 		$davidwalsh = ( new ReflectionClass( DavidWalsh::class ) )->newInstanceWithoutConstructor();
 		add_filter( 'zerospam_preprocess_comment_submission', array( $davidwalsh, 'validate_post' ), 10, 3 );
 

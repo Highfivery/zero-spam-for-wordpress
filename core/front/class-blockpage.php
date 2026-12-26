@@ -44,7 +44,7 @@ final class Block_Page {
 	 *
 	 * @var string[]
 	 */
-	const TEMPLATES = array( 'blocked', 'rescue-sent', 'rescue-confirm', 'rescue-expired', 'form-error', 'comment-blocked' );
+	const TEMPLATES = array( 'blocked', 'rescue-sent', 'rescue-confirm', 'rescue-expired', 'form-error', 'comment-blocked', 'comment-held' );
 
 	/**
 	 * The one font file the pages load (Plus Jakarta Sans, latin subset, 27 KB).
@@ -175,6 +175,22 @@ final class Block_Page {
 	}
 
 	/**
+	 * Ends the request with the page a comment kept in the spam folder gets (200: it was saved).
+	 *
+	 * @since 6.1.0
+	 *
+	 * @param string $back_url Where "Go back" leads (the post).
+	 */
+	public static function comment_held( string $back_url ): void {
+		self::render(
+			'comment-held',
+			array( 'back_url' => $back_url ),
+			__( 'Comment received', 'zero-spam' ),
+			200
+		);
+	}
+
+	/**
 	 * Renders a page template and ends the request with it.
 	 *
 	 * @param string $template One of self::TEMPLATES.
@@ -239,7 +255,7 @@ final class Block_Page {
 		 * @since 6.0.0
 		 *
 		 * @param string $path     Full path of the template file.
-		 * @param string $template Template name: blocked, rescue-sent, rescue-confirm, rescue-expired, form-error or comment-blocked.
+		 * @param string $template Template name: blocked, rescue-sent, rescue-confirm, rescue-expired, form-error, comment-blocked or (since 6.1.0) comment-held.
 		 * @param array  $args     Template arguments.
 		 */
 		$filtered = apply_filters( 'zerospam_block_page_template', $path, $template, $args );

@@ -159,6 +159,9 @@ const FRONT_PAGES: Screen[] = [
 		state: 'empty',
 		as: 'visitor',
 		status: 403,
+		before: async ( zs ) => {
+			await zs.set( { comment_spam_folder: false } );
+		},
 		path: () => COMMENTS_POST_PATH,
 		prepare: async ( page ) => {
 			await page.locator( '#commentform' ).waitFor();
@@ -181,6 +184,39 @@ const FRONT_PAGES: Screen[] = [
 		},
 		include: [ 'body' ],
 		visual: FRONT_VISUAL,
+	},
+	{
+		id: 'front-comment-held',
+		title: 'Comment held page',
+		area: 'front',
+		sites: 'both',
+		state: 'empty',
+		as: 'visitor',
+		status: 200,
+		before: async ( zs ) => {
+			await zs.set( { comment_spam_folder: 'enabled' } );
+		},
+		path: () => COMMENTS_POST_PATH,
+		prepare: async ( page ) => {
+			await page.locator( '#commentform' ).waitFor();
+			await page.evaluate( () => {
+				const form = document.querySelector< HTMLFormElement >( '#commentform' )!;
+				const hp = form.querySelector< HTMLInputElement >( 'input[style*="display: none"]' );
+				if ( hp ) {
+					hp.value = 'i-am-a-bot';
+				}
+				( form.querySelector( '#comment' ) as HTMLTextAreaElement ).value = 'Held page screen ' + Date.now();
+				( form.querySelector( '#author' ) as HTMLInputElement | null )?.setAttribute( 'value', 'Bot' );
+				( form.querySelector( '#email' ) as HTMLInputElement | null )?.setAttribute( 'value', 'bot@example.com' );
+			} );
+			const response = page.waitForResponse( ( r ) => r.url().includes( 'wp-comments-post.php' ) && 'POST' === r.request().method() );
+			// The comment form has a button named "submit", which shadows form.submit().
+			await page.locator( '#commentform' ).evaluate( ( f: HTMLFormElement ) => HTMLFormElement.prototype.submit.call( f ) );
+			const status = ( await response ).status();
+			await page.waitForURL( /wp-comments-post\.php/, { waitUntil: 'load' } );
+			return status;
+		},
+		include: [ 'body' ],
 	},
 ];
 
