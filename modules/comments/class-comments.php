@@ -38,6 +38,8 @@ class Comments {
 		add_filter( 'zerospam_setting_sections', array( $this, 'sections' ) );
 		add_filter( 'zerospam_types', array( $this, 'types' ), 10, 1 );
 
+		Spam_Folder::register();
+
 		if (
 			'enabled' === \ZeroSpam\Core\Settings::get_settings( 'verify_comments' ) &&
 			\ZeroSpam\Core\Access::process()
@@ -83,6 +85,11 @@ class Comments {
 	 * @param array $commentdata Comment data array.
 	 */
 	public function preprocess_comments( $commentdata ) {
+		// XML-RPC signs its user in after init, where this filter is added for visitors only. The self-test runs as an administrator.
+		if ( is_user_logged_in() && ! \ZeroSpam\Core\Access::is_intercepting_termination() ) {
+			return $commentdata;
+		}
+
 		// @codingStandardsIgnoreLine
 		$post = \ZeroSpam\Core\Utilities::sanitize_array( $_POST );
 
@@ -175,6 +182,11 @@ class Comments {
 				}
 			}
 
+			// Keep it in the spam folder. The self-test only asks whether the comment is stopped.
+			if ( ! \ZeroSpam\Core\Access::is_intercepting_termination() && Spam_Folder::accepts( $commentdata ) ) {
+				return Spam_Folder::hold( $commentdata, $validation_errors );
+			}
+
 			$post_id  = isset( $commentdata['comment_post_ID'] ) ? absint( $commentdata['comment_post_ID'] ) : 0;
 			$back_url = $post_id ? get_permalink( $post_id ) : false;
 
@@ -233,11 +245,25 @@ class Comments {
 			'recommended' => 'enabled',
 		);
 
+		$settings['comment_spam_folder'] = array(
+			'title'       => __( 'Keep detected comments in the spam folder', 'zero-spam' ),
+			'desc'        => __( 'Saves comments that look like spam under Comments › Spam for up to 30 days, so you can rescue a real one with “Not Spam”. You get no email about them. If many arrive in one day, the rest are refused. Turn this off to refuse them all and save none.', 'zero-spam' ),
+			'section'     => 'comments',
+			'module'      => 'comments',
+			'type'        => 'checkbox',
+			'options'     => array(
+				'enabled' => false,
+			),
+			'value'       => is_array( $options ) && array_key_exists( 'comment_spam_folder', $options ) ? $options['comment_spam_folder'] : 'enabled',
+			'default'     => 'enabled',
+			'recommended' => 'enabled',
+		);
+
 		$message = \ZeroSpam\Core\Utilities::spam_message();
 
 		$settings['comment_spam_message'] = array(
 			'title'       => __( 'Flagged message', 'zero-spam' ),
-			'desc'        => __( 'The message shown to people trying to post spam comments.', 'zero-spam' ),
+			'desc'        => __( 'The message people see when their comment is refused. Comments kept in the spam folder get a page that says the comment is waiting for a check.', 'zero-spam' ),
 			'section'     => 'comments',
 			'module'      => 'comments',
 			'type'        => 'text',

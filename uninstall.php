@@ -79,8 +79,10 @@ $zerospam_site_options = array(
 	'zerospam_migration_lock_canonical_blocked_ips',
 	'zerospam_migration_lock_log_secrets',
 	'zerospam_migration_lock_network',
+	'zerospam_not_spam_comment',
 	'zerospam_onboarding',
 	'zerospam_onboarding_steps',
+	'zerospam_onboarding_lock',
 	'zerospam_proxy_detection_since',
 	'zerospam_settings_audit',
 	'zerospam_share_queue',
@@ -367,6 +369,9 @@ $zerospam_uninstall_site = static function () use (
 		}
 
 		$swept += $zerospam_delete_by_prefix( $wpdb->options, 'option_name', $zerospam_option_prefixes );
+
+		// The mark on comments kept in the spam folder; the comments themselves belong to the site.
+		delete_metadata( 'comment', 0, '_zerospam_held', '', true );
 
 		foreach ( $zerospam_site_tables as $table ) {
 			$zerospam_drop_table( $wpdb->prefix . $table );

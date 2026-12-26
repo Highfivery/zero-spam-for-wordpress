@@ -224,6 +224,7 @@ class Test_Block_Page extends TestCase {
 			'rescue-confirm'  => $this->open_link( $this->issue_token() ),
 			'rescue-expired'  => $this->open_link( str_repeat( 'ab', 32 ) ),
 			'comment-blocked' => $this->page( static fn () => Block_Page::comment_blocked( 'Spam detected.', home_url( '/?p=1#respond' ) ) ),
+			'comment-held'    => $this->page( static fn () => Block_Page::comment_held( home_url( '/?p=1' ) ) ),
 			'rescue-sent'     => $this->page(
 				function (): void {
 					$this->set_request( '/wp-admin/admin-post.php' );
@@ -675,10 +676,11 @@ class Test_Block_Page extends TestCase {
 	}
 
 	/**
-	 * A comment flagged as spam: 403 as before, the comment message and a way back to the post.
+	 * A comment refused with the spam folder off: 403, the comment message and a way back to the post.
 	 */
 	public function test_comment_blocked_page(): void {
 		$this->set_setting( 'verify_comments', 'enabled', 'comments' );
+		$this->set_setting( 'comment_spam_folder', 'disabled', 'comments' );
 		$this->set_setting( 'comment_spam_message', 'Your <strong>comment</strong> looks like spam.<script>alert(1)</script>', 'comments' );
 		$post_id = self::factory()->post->create();
 		$_POST   = array( \ZeroSpam\Core\Utilities::get_honeypot() => 'i-am-a-bot' );

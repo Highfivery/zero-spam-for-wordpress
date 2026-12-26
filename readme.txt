@@ -5,15 +5,15 @@ Donate link: https://www.zerospam.org/subscribe/
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 6.0.4
+Stable tag: 6.1.0
 License: GPL v2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.txt
 
-Free anti-spam for WordPress comments, logins, registrations and forms. No captchas, no moderation queue. Blocks bots before they post.
+Free anti-spam for WordPress comments, logins, registrations and forms. No captchas, no queue to work through. Stops bots before they post.
 
 == Description ==
 
-**Zero Spam is a free anti-spam plugin for WordPress that stops spam bots before they post: no captchas, no moderation queue, nothing to clean up.** It protects your comments, logins, registrations and the forms you already use, and Zero Spam protects more than 30,000 sites.
+**Zero Spam is a free anti-spam plugin for WordPress that stops spam bots before they post: no captchas, no queue to work through, nothing to clean up.** It protects your comments, logins, registrations and the forms you already use, and Zero Spam protects more than 30,000 sites.
 
 = Bots bounce. People get through. =
 
@@ -22,7 +22,7 @@ Most anti-spam tools either let spam in and leave you to sort it, or make every 
 = Why site owners choose Zero Spam =
 
 * **No captchas.** Visitors don't click on traffic lights, so you keep the comments, sign-ups and sales a captcha drives away.
-* **No moderation queue.** Spam is refused before it is saved, so there is nothing to review or delete.
+* **No queue to work through.** Detected comments wait in WordPress's spam folder and are deleted after 30 days at most, without an email. Look there only when you want to rescue one.
 * **Protected in about a minute.** Activate it and a short guided setup turns on the recommended protection.
 * **See exactly what was stopped.** A clear overview, a searchable activity log and reports by day, hour, type and country.
 * **You can't lock yourself out.** Your own address is never blocked, and if anything goes wrong an emailed rescue link gets you back in.
@@ -91,7 +91,11 @@ Zero Spam is a free WordPress plugin that blocks spam and malicious bots on comm
 
 = How do I stop spam comments in WordPress without a captcha? =
 
-Install and activate Zero Spam, then follow its short setup. Comment protection is on as soon as you finish: bots are refused before their comment is saved, so nothing reaches your moderation queue, and your visitors comment as usual with no puzzle to solve.
+Install and activate Zero Spam, then follow its short setup. Comment protection is on as soon as you finish: comments from bots go straight to WordPress's spam folder, so nothing reaches your moderation queue, and your visitors comment as usual with no puzzle to solve.
+
+= What happens to a comment Zero Spam detects? =
+
+It goes to Comments › Spam, with the reason in plain words, and stays there for up to 30 days. Another anti-spam plugin may delete it sooner. If it is from a real person, choose "Not Spam": the comment is published, or waits for your approval if your site approves comments by hand. The commenter sees that the comment is waiting for a check. Zero Spam keeps at most 100 comments a day; during a flood the rest are refused. To refuse every detected comment instead, turn off "Keep detected comments in the spam folder" under Zero Spam › Protection › Detection › Comments.
 
 = How do I stop fake user registrations in WordPress? =
 
@@ -155,7 +159,7 @@ Yes. Settings can be read and changed through the REST API (with Application Pas
 
 = Does deleting Zero Spam remove its data? =
 
-Yes, by default: its settings, activity log, blocks and statistics are removed. To keep them for a later reinstall, turn off "Delete data on uninstall" under Zero Spam › Settings › Logging & data first. On a network, each site follows its own setting unless the network locks it.
+Yes, by default: its settings, activity log, blocks and statistics are removed. To keep them for a later reinstall, turn off "Delete data on uninstall" under Zero Spam › Settings › Logging & data first. On a network, each site follows its own setting unless the network locks it. Comments still in the spam folder are not deleted: they stay there as ordinary spam, which WordPress never deletes by itself.
 
 = How do I report a security issue? =
 
@@ -213,65 +217,24 @@ When you enter an API key for one of these services, the IP address of visitors 
 
 == Changelog ==
 
+= v6.1.0 =
+
+* **feat(comments):** a comment that looks like spam is no longer thrown away. It waits under Comments › Spam for up to 30 days with the reason, and "Not Spam" brings a real one back. Your site counts how often that happens, so you can see which check is wrong. On by default, also on updated sites; one switch under Protection brings the old block page back.
+* **fix(setup):** activating Zero Spam together with other plugins on the Plugins screen, or for a whole new multisite network, now turns the recommended checks on. Before, they stayed off until someone opened Zero Spam. Services that need a key stay off until you turn them on. Sites and networks that already have Zero Spam settings are not changed.
+* **fix(copy):** Enhanced Protection looks up visitors' IP addresses, not email addresses. The texts about it now say so.
+
 = v6.0.4 =
 
 * **security(log):** passwords and card details typed in a blocked form are no longer saved in the activity log. A blocked WooCommerce registration was saved with its password. Updating also removes the ones already saved. They stayed in your site's own database and were never sent to zerospam.org. Copies in older database backups are not changed.
 * **fix(email):** an email address is no longer refused because its domain has only one kind of internet address, or because the site's DNS server did not answer.
 
-= v6.0.3 =
-
-* **chore:** tested with WordPress 7.2.
-* **chore:** the plugin's author is now shown as Highfivery LLC, the company that publishes Zero Spam. Nothing else about the plugin, its support or your settings changes.
-
-= v6.0.2 =
-
-* **feat(woocommerce):** stops card testing at checkout without a captcha. Visitors whose payments keep failing are paused at checkout, and during an attack from many addresses only orders placed from your checkout page go through. You get an email when that happens ([#396](https://github.com/Highfivery/zero-spam-for-wordpress/issues/396)).
-* **fix(woocommerce):** checkout protection now covers the Checkout block, the pay-for-order page and logged-in customers. A blocked checkout no longer stores the order form in the log, which could hold card details with some payment gateways.
-* **security(api-monitoring):** on a multisite network, a site's administrator can no longer read another site's API usage figures through the usage export. Thanks to Swan Htet Naing for the report.
-* **fix(activity):** "IP lookup" opens zerospam.org's lookup page again ([#499](https://github.com/Highfivery/zero-spam-for-wordpress/issues/499)).
-
-= v6.0.1 =
-
-* **feat(rules):** blocking your own IP address, or a location your address is in, now asks first, so you can't lock yourself out by accident. The question's safe answer ("Don't block") is selected, so a held Enter can't confirm it.
-* **fix(security):** "Disable XML-RPC" now really turns XML-RPC off (it only turned off its login methods before), and "Disable emojis" also removes the emoji styles and works in the admin.
-* **fix(api-monitoring):** fewer, more accurate API alerts: the email's usage figures add up, there are no false "Usage spike" alerts when your quota resets, and the same error alert is no longer sent every hour.
-* **fix(rules):** block reasons show exactly as you typed them, and IPv6 addresses sort in number order.
-* **fix(multisite):** a subsite no longer overwrites the network's shared .htaccess file with only its own blocked addresses.
-* **fix(multisite):** a site's own blocked email domains list is now used instead of the network's, unless the network locks its list (the site's Rules screen already showed it as in use).
-* **fix(geolocation):** location lookups are cached properly, so repeated checks don't call the service again; ipstack is always asked over HTTPS, and a failed lookup is retried after 15 minutes instead of a week.
-* **perf:** faster page views, especially with a long blocked email domain list or on a multisite network, and every Zero Spam admin page shares one stylesheet your browser downloads once.
-* **fix(admin):** keyboard focus stays where you are when the activity log switches between table and cards, lands on the right control after saving, and the network statistics tables scroll with the keyboard.
-* **chore(copy):** setting titles are in sentence case, like the rest of the screens.
-* **fix(cli):** `wp zerospam network-settings` commands need a super admin (`--user=<login>`); scripts that ran them without one should add it.
-
-= v6.0.0 =
-
-* **feat(admin):** a new Zero Spam admin with its own menu, below Comments: Overview, Activity, Rules, Protection, Settings and Help, in light or dark, and usable with the keyboard and screen readers. It replaces the old screens; their links and bookmarks take you to the page that replaced them.
-* **feat(overview):** see at a glance that your site is protected: what was blocked, a live feed of new detections, the trend over the last weeks and anything that needs you.
-* **feat(activity):** search, filter and sort every detection, and open one to see who was stopped, from where and why, with Block, Allow and Delete right there. Reports show attacks by day, hour, type and country. Deleting and removing can be undone.
-* **feat(rules):** one place for blocked IPs and locations (for good or for a set time), allowed IPs, blocked email domains, disallowed and allowed words, and the administrator addresses Zero Spam never locks out.
-* **feat(protection):** protect comments, logins, registrations and each supported form plugin with a switch, see what each one caught, and check it all works with "Test my protection". XML-RPC stays off and the WordPress version stays hidden by default, and you can now turn either back on, for example for the WordPress mobile app or Jetpack.
-* **feat(setup):** new installs get a short guided setup; updated sites get a "What's new" tour of where everything moved.
-* **feat(settings):** settings in clear tabs with plain-language descriptions and recommended values, import and export, the error log, and a system report to copy for support. Copy buttons also work on sites without HTTPS.
-* **feat(help):** every guide, the developer reference, and Zero Spam news and security notices (you can turn the news off under Settings).
-* **feat(multisite):** a new network page: network defaults and locks, templates, an audit log, a site comparison, network statistics, and blocking an address on every site at once.
-* **feat(alerts):** the API alert thresholds and the Quota Reset Date now take effect, a used-up quota now sends an alert, and quota alerts come once per period instead of every hour.
-* **feat(uninstall):** "Delete data on uninstall" now decides whether deleting the plugin removes its data. It is on, as before.
-* **fix(privacy):** on new installs, sharing blocked attempts with Zero Spam is now off unless you turn it on (sites that already share keep sharing; turn it off under Settings), Stop Forum Spam lookups are a choice in setup, and "Use Recommended Settings" no longer turns on either. The setup and settings say exactly what each one sends.
-* **fix(privacy):** API Monitoring no longer keeps your license key or visitors' addresses in its usage records, and removes them from records it already has. Sharing a report no longer counts as an API call.
-* **fix(enhanced):** when your plan's lookups are used up, visitors no longer wait for a lookup that can't succeed; a refused lookup pauses them for an hour at a time, so they start again by themselves soon after the reset, and "Test my protection" checks at once. Enhanced answers are now kept for the cache expiration you set (they used the Confidence Minimum by mistake).
-* **fix(license):** if your subscription lapses, Zero Spam now says so, with a link to renew, instead of "Not reachable right now". Enhanced lookups pause so visitors don't wait for them, every other check keeps working, and they start again by themselves once you renew.
-* **fix(forms):** on form plugins, real people are no longer refused because their email address happens to contain an entry of the disallowed words list ("123@" in jane123@example.com, "ugg" in hugg@example.com). Inside an email address an entry now has to match whole. Comments still use WordPress's own check.
-* **fix(messages):** a blocked form, comment, login or sign-up no longer says "Your IP has been flagged", which was usually not what happened. The default now says it looks like spam and what to do; a message you wrote yourself stays.
-* **fix(stopforumspam):** registration protection now works (on single sites), people with common first names are no longer refused because usernames are no longer checked, and answers are kept so the service is asked far less often.
-* **fix(rules):** permanent blocks saved without a start date now always apply (before, including in 5.7.14, they only applied now and then). Block dates show in your site's time zone and no longer move when you save a block without changing them; loopback addresses such as 127.0.0.1, which would block requests from the server itself, can no longer be blocked.
-* **fix(multisite):** sites follow the network's IP Allowlist unless they keep a list of their own, applying the recommended settings no longer turns network defaults into site settings, license and API keys are never shown in clear, and the built-in templates change the settings they promise.
-* **removed:** the Google Maps API key (detections link to Google Maps instead of embedding a map) and the Enhanced Protection offer on the WordPress dashboard.
-* **dev:** new REST routes, deprecated hooks and AJAX actions, and every other change are listed in the [full changelog on GitHub](https://github.com/Highfivery/zero-spam-for-wordpress/blob/main/CHANGELOG.md).
-
 Older releases are listed in the [full changelog on GitHub](https://github.com/Highfivery/zero-spam-for-wordpress/blob/main/CHANGELOG.md).
 
 == Upgrade Notice ==
+
+= 6.1.0 =
+
+Comments that look like spam now wait under Comments › Spam for up to 30 days instead of being refused, so you can rescue a real one. One switch under Protection brings the old behaviour back.
 
 = 6.0.0 =
 

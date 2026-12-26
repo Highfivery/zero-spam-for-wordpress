@@ -362,13 +362,7 @@ function BasicPanel( { locked, onChanged } ) {
 					<ul>
 						<li>
 							{ __(
-								'Real-time checks against one of the largest malicious IP and email databases, built from 30,000+ sites',
-								'zero-spam'
-							) }
-						</li>
-						<li>
-							{ __(
-								'Blocks email addresses reported for spam',
+								'Real-time checks against one of the largest malicious IP databases, built from 30,000+ sites',
 								'zero-spam'
 							) }
 						</li>
