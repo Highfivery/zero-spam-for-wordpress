@@ -2,7 +2,7 @@
 
 The `readme.txt` changelog (shown on WordPress.org) carries only the current minor series. This file carries the full release history, newest first.
 
-## Unreleased
+## v6.1.0
 
 - **feat(comments):** detected comments are saved in WordPress's spam folder instead of being refused.
   - **Setting.** `comment_spam_folder` ("Keep detected comments in the spam folder"), on unless turned off, also on updated sites. Off brings back the 403 block page and saves nothing. Logging and sharing are the same either way.
@@ -16,6 +16,12 @@ The `readme.txt` changelog (shown on WordPress.org) carries only the current min
   - **Floods.** At most 100 comments are held in 24 hours, none longer than 20,000 bytes; the rest get the block page.
   - **Privacy.** WordPress's personal data export and erasure leave spam out, so Zero Spam adds the comments it holds to both.
   - Uninstall removes the counts and the marks. Comments still in the spam folder stay, as ordinary spam.
+- **fix(setup):** a bulk activation and a network activation turn the recommended checks on. Both skip first-run setup, so every check stayed off until someone opened Zero Spam. `Onboarding::on_activation()` now leaves a flag, and `Onboarding::apply_recommended()` (`init`, priority 20) acts on it at the next page load, when every module has registered its settings.
+  - **Bulk.** The site gets what "Skip setup" applies. A setting the network has set stays the network's, and a site that already has settings is left alone.
+  - **Network.** The recommended switches are stored once, as network defaults without a lock, when the network has no settings yet. Sites without a value of their own follow them, new sites included.
+  - Nothing that sends visitor data to another service is turned on. Networks and sites activated before this version are not changed.
+- **fix(copy):** Enhanced Protection looks up IP addresses only, so the texts about it no longer promise email checks (level comparison, sidebar, Overview, Protection, Help and setup). The level list now counts five layers.
+- **chore(deprecated):** the 5.x admin AJAX actions, form handlers and settings links that were to go in 6.1.0 stay until 6.2.0.
 
 ## v6.0.4
 

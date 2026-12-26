@@ -345,7 +345,7 @@ action. `Registration::is_spam()` is the shared check, log and share.
   the full history (Markdown: `## vX.Y.Z`, `- **type(scope):** text`).
   `readme.txt` carries the user-facing summary (plain language, benefit
   first, no hook, class or migration detail); `CHANGELOG.md` the full entry.
-  Release PRs write both. `readme.txt` keeps only the current minor series (5.7.x),
+  Release PRs write both. `readme.txt` keeps only the current minor series (6.1.x),
   because WordPress.org truncates the readme changelog at 5,000 words and
   `composer version:check` fails above 4,500. When a new minor series starts
   (for example 5.8.0), move the previous series out of `readme.txt` into
@@ -1083,7 +1083,7 @@ npm run env:stop                 # stop both wp-env sites
 - The 5.x AJAX actions and admin-post/admin-action handlers are deprecated
   shims for one release (`Includes\Legacy_Endpoints`, run the REST routes
   through `rest_do_request()`); remove them, and the `zerospam-action`
-  shims in `Legacy_Redirects`, in 6.1. `Core\Deprecated_Hooks` lists the
+  shims in `Legacy_Redirects`, in 6.2 (kept for 6.1). `Core\Deprecated_Hooks` lists the
   5.x screens' hooks until 7.0; it checks for callbacks once, on
   `admin_init`, so one added later in the request (or only on the front
   end) gets no notice. Left as it is (review of #463). The 5.x options of removed notices
