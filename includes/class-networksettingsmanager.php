@@ -598,14 +598,15 @@ class Network_Settings_Manager {
 	 * @param mixed       $new_value      New value, or a plain description.
 	 * @param int[]       $affected_sites Sites affected.
 	 * @param int         $site_id        Site (0 for the network).
+	 * @param bool        $automatic      Whether the plugin did it by itself: no user and no address is stored (since 6.1.0).
 	 * @return bool Success.
 	 */
-	public function record( string $action_type, ?string $setting_key, $old_value, $new_value, array $affected_sites = array(), int $site_id = 0 ): bool {
+	public function record( string $action_type, ?string $setting_key, $old_value, $new_value, array $affected_sites = array(), int $site_id = 0, bool $automatic = false ): bool {
 		if ( ! in_array( $action_type, DB::AUDIT_ACTIONS, true ) ) {
 			return false;
 		}
 
-		return (bool) $this->log_audit( $site_id, $action_type, $setting_key, $old_value, $new_value, $affected_sites );
+		return (bool) $this->log_audit( $site_id, $action_type, $setting_key, $old_value, $new_value, $affected_sites, $automatic );
 	}
 
 	/**
@@ -637,9 +638,10 @@ class Network_Settings_Manager {
 	 * @param mixed  $old_value      Old value.
 	 * @param mixed  $new_value      New value.
 	 * @param array  $affected_sites Affected site IDs.
+	 * @param bool   $automatic      Whether to store no user and no address.
 	 * @return bool Success.
 	 */
-	private function log_audit( $site_id, $action_type, $setting_key = null, $old_value = null, $new_value = null, $affected_sites = array() ) {
+	private function log_audit( $site_id, $action_type, $setting_key = null, $old_value = null, $new_value = null, $affected_sites = array(), $automatic = false ) {
 		global $wpdb;
 
 		if ( ! is_multisite() ) {
@@ -660,9 +662,9 @@ class Network_Settings_Manager {
 			'old_value'      => is_array( $old_value ) || is_object( $old_value ) ? wp_json_encode( $old_value ) : $old_value,
 			'new_value'      => is_array( $new_value ) || is_object( $new_value ) ? wp_json_encode( $new_value ) : $new_value,
 			'affected_sites' => ! empty( $affected_sites ) ? wp_json_encode( $affected_sites ) : null,
-			'user_id'        => get_current_user_id(),
-			'user_login'     => $user->user_login,
-			'ip_address'     => \ZeroSpam\Core\User::get_ip(),
+			'user_id'        => $automatic ? 0 : get_current_user_id(),
+			'user_login'     => $automatic ? '' : $user->user_login,
+			'ip_address'     => $automatic ? '' : \ZeroSpam\Core\User::get_ip(),
 			'date_created'   => current_time( 'mysql' ),
 		);
 

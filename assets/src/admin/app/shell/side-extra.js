@@ -166,7 +166,7 @@ function LevelCard() {
 			</h2>
 			<p className="zs-zc-text">
 				{ __(
-					'Real-time checks against known bad IPs and emails.',
+					'Real-time checks against known bad IP addresses.',
 					'zero-spam'
 				) }
 			</p>

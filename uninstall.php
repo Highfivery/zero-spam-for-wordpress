@@ -82,6 +82,7 @@ $zerospam_site_options = array(
 	'zerospam_not_spam_comment',
 	'zerospam_onboarding',
 	'zerospam_onboarding_steps',
+	'zerospam_onboarding_lock',
 	'zerospam_proxy_detection_since',
 	'zerospam_settings_audit',
 	'zerospam_share_queue',

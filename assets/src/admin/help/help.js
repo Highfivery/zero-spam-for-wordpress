@@ -509,7 +509,7 @@ function LevelTile() {
 			/>
 			<p className="zs-help-p">
 				{ __(
-					"Enhanced adds Zero Spam's own IP and email reputation from 30,000+ sites, and its subscriptions fund the free plugin.",
+					"Enhanced adds Zero Spam's own IP reputation from 30,000+ sites, and its subscriptions fund the free plugin.",
 					'zero-spam'
 				) }
 			</p>

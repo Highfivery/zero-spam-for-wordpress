@@ -10,12 +10,21 @@ declare( strict_types=1 );
 namespace ZeroSpam\Core\Admin;
 
 use ZeroSpam\Core\Admin_Safe_IPs;
+use ZeroSpam\Core\Settings;
+use ZeroSpam\Core\Settings_Schema;
 use ZeroSpam\Core\User;
+use ZeroSpam\Includes\Migrations;
+use ZeroSpam\Includes\Network_Report;
+use ZeroSpam\Includes\Network_Settings;
+use ZeroSpam\Includes\Network_Settings_Manager;
+use ZeroSpam\Modules\Security\Security;
 
 // Security Note: Blocks direct access to the plugin PHP files.
 defined( 'ABSPATH' ) || die();
 
 /**
+ * First-run setup, and the recommended settings where nobody sees the setup.
+ *
  * Two site flags for the 6.0 admin:
  *
  * - `zerospam_onboarding` = `pending`: a fresh install whose administrator
@@ -24,6 +33,9 @@ defined( 'ABSPATH' ) || die();
  *   activated on its own (not network-wide, not in a bulk activation).
  *   The Overview shows the setup instead while it is set; finishing or
  *   skipping the setup removes it (`zero-spam/v1/ui/onboarding`).
+ *   Activated in bulk or network-wide, the same option holds
+ *   `recommended` or `recommended-network` until the next page load,
+ *   when apply_recommended() turns the recommended checks on.
  * - `zerospam_whats_new` = `6.0.0`: a site upgraded from 5.x, set by the
  *   `v6_whats_new` migration. The Overview then shows the "What's new in
  *   6.0" tile to each administrator until they dismiss it (the per-user
@@ -56,6 +68,36 @@ final class Onboarding {
 	 * @var string
 	 */
 	const PENDING = 'pending';
+
+	/**
+	 * Value of OPTION after a bulk activation: the next page load applies
+	 * the recommended settings to this site.
+	 *
+	 * @since 6.1.0
+	 *
+	 * @var string
+	 */
+	const RECOMMENDED = 'recommended';
+
+	/**
+	 * Value of OPTION while the recommended settings are being stored: a
+	 * request that finds it, and no other running, finishes the work.
+	 *
+	 * @since 6.1.0
+	 *
+	 * @var string
+	 */
+	const RECOMMENDED_STARTED = 'recommended-started';
+
+	/**
+	 * Value of OPTION after a network activation (on the site it ran on):
+	 * the next page load there stores the recommended network defaults.
+	 *
+	 * @since 6.1.0
+	 *
+	 * @var string
+	 */
+	const RECOMMENDED_NETWORK = 'recommended-network';
 
 	/**
 	 * Site option naming the release whose "What's new" panel to show.
@@ -94,18 +136,45 @@ final class Onboarding {
 	const SETUP_HEADER = 'HTTP_X_ZEROSPAM_SETUP';
 
 	/**
-	 * Activation: flags a fresh install for first-run setup.
+	 * Site option held while one request applies the recommended settings.
 	 *
-	 * Only when the plugin was activated on this site alone (a network
-	 * activation covers sites nobody is looking at; a bulk activation
+	 * @since 6.1.0
+	 *
+	 * @var string
+	 */
+	const LOCK_OPTION = 'zerospam_onboarding_lock';
+
+	/**
+	 * Recommended switches that are left for the owner to turn on: both send
+	 * visitors' addresses to another service, and both need a key first.
+	 *
+	 * @since 6.1.0
+	 *
+	 * @var string[]
+	 */
+	const NEEDS_OWNER = array( 'zerospam', 'project_honeypot' );
+
+	/**
+	 * Activation: flags a fresh install for first-run setup, or for the
+	 * recommended settings.
+	 *
+	 * The setup is only for a plugin activated on this site alone. A network
+	 * activation covers sites nobody is looking at, and a bulk activation
 	 * leaves the administrator on the Plugins screen with other plugins to
-	 * set up) and the site has never stored Zero Spam settings (a
-	 * reactivation keeps its configuration).
+	 * set up, so those get the recommended settings on the next page load
+	 * (before 6.1.0 their checks stayed off). Never when Zero Spam settings
+	 * are stored already, on this site or, for a network activation, on the
+	 * network or any of its sites: what runs today stays as it is.
+	 *
+	 * @since 6.1.0 Flags bulk and network activations for the recommended settings.
 	 *
 	 * @param bool $network_wide Whether the plugin is being network activated.
 	 */
 	public static function on_activation( bool $network_wide ): void {
-		if ( $network_wide || self::is_bulk_activation() ) {
+		if ( $network_wide ) {
+			if ( is_multisite() && self::is_unused_network() ) {
+				update_option( self::OPTION, self::RECOMMENDED_NETWORK, true );
+			}
 			return;
 		}
 
@@ -113,7 +182,170 @@ final class Onboarding {
 			return;
 		}
 
-		update_option( self::OPTION, self::PENDING, true );
+		if ( ! self::is_bulk_activation() ) {
+			update_option( self::OPTION, self::PENDING, true );
+		} elseif ( ! self::is_configured() && ! self::sites_have_settings( array( get_current_blog_id() ) ) ) {
+			update_option( self::OPTION, self::RECOMMENDED, true );
+		}
+	}
+
+	/**
+	 * Applies the recommended settings a bulk or network activation left to
+	 * the next page load (`init`): only then are every module's settings
+	 * registered, those of plugins activated in the same request included.
+	 *
+	 * They are the settings "Skip setup" applies, without NEEDS_OWNER: none
+	 * of them sends visitor data to another service (WordPress.org
+	 * guideline 7). One request does it; the flag goes once they are stored.
+	 *
+	 * @since 6.1.0
+	 */
+	public static function apply_recommended(): void {
+		if ( ! in_array( get_option( self::OPTION ), array( self::RECOMMENDED, self::RECOMMENDED_STARTED, self::RECOMMENDED_NETWORK ), true ) || ! Migrations::acquire_lock( self::LOCK_OPTION ) ) {
+			return;
+		}
+
+		try {
+			// Another request may have done it since this one read its options.
+			wp_cache_delete( 'alloptions', 'options' );
+			wp_cache_delete( self::OPTION, 'options' );
+			wp_cache_delete( get_current_network_id() . ':' . Network_Settings::META_KEY, 'site-options' );
+			wp_cache_delete( get_current_network_id() . ':notoptions', 'site-options' );
+
+			$flag = get_option( self::OPTION );
+			$done = false;
+
+			if ( self::RECOMMENDED === $flag || self::RECOMMENDED_STARTED === $flag ) {
+				// auto_configure() sets zerospam_configured last: without it, a started run did not finish.
+				if ( self::RECOMMENDED_STARTED === $flag ? ! get_option( 'zerospam_configured' ) : ! self::is_configured() ) {
+					update_option( self::OPTION, self::RECOMMENDED_STARTED, true );
+					// What the network has set, locked or not, stays the network's.
+					Settings::auto_configure( array_merge( self::NEEDS_OWNER, array_map( 'strval', array_keys( Network_Settings::cached_without_lists()['settings'] ) ) ) );
+				}
+				$done = self::is_configured();
+			} elseif ( self::RECOMMENDED_NETWORK === $flag ) {
+				$done = ! is_multisite() || self::network_has_settings() || self::recommend_to_network();
+			}
+
+			if ( $done ) {
+				delete_option( self::OPTION );
+			}
+		} finally {
+			delete_option( self::LOCK_OPTION );
+		}
+	}
+
+	/**
+	 * Whether the network administrator has stored any network setting (also
+	 * in the 5.x option, which a migration merges after the activation).
+	 */
+	private static function network_has_settings(): bool {
+		$store = Settings_Schema::normalize_network_store( get_site_option( Network_Settings::META_KEY, array() ) );
+
+		return ! empty( $store['settings'] ) || ! empty( get_site_option( Migrations::LEGACY_NETWORK_OPTION ) );
+	}
+
+	/**
+	 * Whether neither the network nor any of its sites has Zero Spam
+	 * settings. A network with more sites than Network_Report reads counts
+	 * as used: its sites cannot all be checked.
+	 */
+	private static function is_unused_network(): bool {
+		if ( self::network_has_settings() ) {
+			return false;
+		}
+
+		// Archived and other inactive sites too: they follow the network when they return.
+		$sites = array_map(
+			'intval',
+			get_sites(
+				array(
+					'fields'     => 'ids',
+					'network_id' => get_current_network_id(),
+					'number'     => Network_Report::MAX_SITES + 1,
+				)
+			)
+		);
+
+		return count( $sites ) <= Network_Report::MAX_SITES && ! self::sites_have_settings( $sites );
+	}
+
+	/**
+	 * Whether any of the sites stores a Zero Spam setting of its own. The
+	 * switches the migrations write down as on by themselves on a single site
+	 * (Migrations::security_switches() and uninstall_flag()) are nobody's
+	 * choice. Sites that cannot be read count as set up.
+	 *
+	 * @param int[] $sites Blog IDs.
+	 */
+	private static function sites_have_settings( array $sites ): bool {
+		global $wpdb;
+
+		foreach ( array_chunk( $sites, Network_Report::CHUNK ) as $chunk ) {
+			$settings = Network_Report::stored_settings( $chunk );
+			if ( '' !== $wpdb->last_error ) {
+				return true;
+			}
+
+			foreach ( $settings as $stored ) {
+				foreach ( array_merge( Security::DEFAULT_ON, array( 'delete_data_on_uninstall' ) ) as $key ) {
+					if ( 'enabled' === ( $stored[ $key ] ?? null ) ) {
+						unset( $stored[ $key ] );
+					}
+				}
+				if ( $stored ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Stores the recommended switches as network defaults, not locked: every
+	 * site without its own value follows them, sites added later included,
+	 * and the network administrator changes them in one place. Only
+	 * switches: the other settings' own defaults are the recommended values,
+	 * and a message stored here would reach every site in one language. The
+	 * dashboard widget stays each site's choice.
+	 *
+	 * Added as a new option in one write, so no site's administrator gets
+	 * the "network settings changed" email, and recorded once in the audit
+	 * log as automatic: the visitor whose request this is changed nothing.
+	 *
+	 * @return bool Whether they were stored.
+	 */
+	private static function recommend_to_network(): bool {
+		$values = array();
+		foreach ( Settings::get_settings_without_lists() as $key => $setting ) {
+			if ( 'checkbox' === ( $setting['type'] ?? '' ) && 'enabled' === ( $setting['recommended'] ?? null ) && ! in_array( $key, array_merge( self::NEEDS_OWNER, array( 'widget_enabled' ) ), true ) ) {
+				$values[ $key ] = array(
+					'value'      => 'enabled',
+					'locked'     => false,
+					'updated_by' => 0,
+					'updated_at' => current_time( 'mysql' ),
+				);
+			}
+		}
+
+		// An empty store left by an earlier use would make this an update.
+		delete_site_option( Network_Settings::META_KEY );
+		if ( ! add_site_option( Network_Settings::META_KEY, array( 'settings' => $values ) ) ) {
+			return false;
+		}
+
+		( new Network_Settings_Manager() )->record(
+			'migrate',
+			null,
+			null,
+			__( 'Turned the recommended checks on for every site, because the plugin was activated for the whole network.', 'zero-spam' ),
+			array(),
+			0,
+			true
+		);
+
+		return true;
 	}
 
 	/**

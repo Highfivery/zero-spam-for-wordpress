@@ -25,7 +25,7 @@ const plans = () => [
 		name: __( 'Essentials', 'zero-spam' ),
 		who: __( 'For a single site', 'zero-spam' ),
 		points: [
-			__( 'Real-time IP and email reputation', 'zero-spam' ),
+			__( 'Real-time IP reputation', 'zero-spam' ),
 			__( 'Threat confidence and source intelligence', 'zero-spam' ),
 			__( 'Activity history', 'zero-spam' ),
 		],
@@ -56,17 +56,17 @@ const plans = () => [
 const adds = () => [
 	[
 		'hub',
-		__( 'Threat network reputation for IPs and emails', 'zero-spam' ),
+		__( 'Threat network reputation for IP addresses', 'zero-spam' ),
 		__(
-			'Every visitor and email checked in real time against the network.',
+			'Every visitor’s IP address checked in real time against the network.',
 			'zero-spam'
 		),
 	],
 	[
-		'mail',
-		__( 'Blocks reported spam emails', 'zero-spam' ),
+		'sliders',
+		__( 'You choose how strict it is', 'zero-spam' ),
 		__(
-			'Addresses reported by other sites are stopped at the form.',
+			'Set how sure the network must be before a visitor is blocked.',
 			'zero-spam'
 		),
 	],
@@ -107,15 +107,7 @@ const comparison = () => [
 		true,
 	],
 	[
-		__(
-			'Zero Spam IP and email reputation from 30,000+ sites',
-			'zero-spam'
-		),
-		false,
-		true,
-	],
-	[
-		__( 'Blocks email addresses reported for spam', 'zero-spam' ),
+		__( 'Zero Spam IP reputation from 30,000+ sites', 'zero-spam' ),
 		false,
 		true,
 	],
@@ -317,8 +309,9 @@ export function CompareDrawer() {
 				<li>
 					<span className="zs-pdot" aria-hidden="true" />
 					{ createInterpolateElement(
-						__( '<b>&lt;10 ms</b> per check', 'zero-spam' ),
-						{ b: <b /> }
+						/* translators: <time/> is a duration, "<10 ms". */
+						__( '<time/> per check', 'zero-spam' ),
+						{ time: <b>{ '<10 ms' }</b> }
 					) }
 				</li>
 			</ul>

@@ -107,7 +107,7 @@ export const cardMeta = () => ( {
 		icon: 'hub',
 		title: __( 'Enhanced Protection', 'zero-spam' ),
 		blurb: __(
-			"Zero Spam's global IP and email reputation service. Needs a license key.",
+			"Zero Spam's global IP reputation service. Needs a license key.",
 			'zero-spam'
 		),
 	},

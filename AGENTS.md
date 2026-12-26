@@ -27,7 +27,7 @@ in the same PR.
 
 | Path | Purpose |
 |---|---|
-| `wordpress-zero-spam.php` | Bootstrap: constants, PHP/WP version gates, loads `includes/class-plugin.php`, activation hook: stores the activation time, saves the activating administrator's IP (`Admin_Safe_IPs`) and flags first-run setup on a fresh install activated on its own (`Core\Admin\Onboarding::on_activation()`). |
+| `wordpress-zero-spam.php` | Bootstrap: constants, PHP/WP version gates, loads `includes/class-plugin.php`, activation hook: stores the activation time, saves the activating administrator's IP (`Admin_Safe_IPs`) and flags first-run setup on a fresh install activated on its own (`Core\Admin\Onboarding::on_activation()`); a bulk activation gets the recommended settings instead, and a network activation the recommended switches as unlocked network defaults, both applied on the next page load by one request at a time (`Onboarding::apply_recommended()`, `init` 20), and only where no Zero Spam setting is stored (for a network: on the network or any of its sites). Enhanced Protection and Project Honeypot are left to the owner. |
 | `includes/class-plugin.php` | `Plugin::instance()` runs at include time: registers the autoloader, instantiates every module, registers REST routes. |
 | `includes/class-autoloader.php` | Custom SPL autoloader for `ZeroSpam\`: lowercases the class name, strips underscores, prefixes `class-`. `ZeroSpam\Modules\Zero_Spam` → `modules/class-zerospam.php`. New classes must follow this file-naming rule or they will not load. |
 | `core/` | `Access` (block checks on `template_redirect`, `login_init`, XML-RPC; rescue mode), `Settings` (registry built from the `zerospam_settings` filter), `Utilities`, `User::get_ip()`, `Rescue_Link` (emailed rescue link), `core/front/` (`Front\Block_Page`: the blocked, rescue, expired-link, comment-blocked and comment-held pages, sent through `wp_die()` with its own document, inlined `assets/dist/blocked.css`, no JavaScript), `Settings_Schema` (also `sanitize_settings_option()`: every writer of `zero-spam-settings` gets `blocked_email_domains` moved to its own option and `trusted_proxies` validated), `Deprecated_Hooks` (the 5.x screens' hooks: a `_deprecated_hook()` notice when one is used, removed in 7.0), `core/admin/` (`Admin`: the Plugins screen links and the license error notice; `Legacy_Redirects`: the 5.x screens' addresses 302 to the 6.0 pages, arguments mapped, on `admin_menu` and `network_admin_menu`, and the 5.x `zerospam-action` links autoconfigure and the two notice dismissals for one release; `Notices`: the one dismissal store of the admin notices (`shared-ip`, `safe-ip`; option `zerospam_dismissed_notices`, REST `POST ui/notices/{id}/dismiss`); `Shared_IP_Warning`: the shared-IP notice on the 6.0 areas but the Overview; `Dashboard_Widget`, the 6.0 site and network dashboard widgets rendered in PHP from `includes/templates/dashboard-widget.php` with a server-drawn `Sparkline`; `Icons::svg()` prints one symbol of `assets/dist/sprite.svg` as inline SVG for PHP-rendered screens; and `Admin_App`: the admin's menu, pages, shell and assets, with `view_for()` choosing first-run setup over the Overview while it is pending; `Documentation`: the guides in `includes/templates/docs/` plus `zerospam_documentation_sections`, reshaped for Help and passed through `wp_kses_post()` last; `Onboarding`: the site flags `zerospam_onboarding` (pending setup, with each administrator's step per site in `zerospam_onboarding_steps`) and `zerospam_whats_new` (migration `v6_whats_new`), `is_configured()`, and `settings_saved()`, which every settings writer calls (Settings_Resolver, `Utilities::update_setting()`, `Settings::auto_configure()`, network apply and templates) to mark the site configured and end a pending setup unless the request carries the setup's `X-ZeroSpam-Setup` header). |
@@ -345,7 +345,7 @@ action. `Registration::is_spam()` is the shared check, log and share.
   the full history (Markdown: `## vX.Y.Z`, `- **type(scope):** text`).
   `readme.txt` carries the user-facing summary (plain language, benefit
   first, no hook, class or migration detail); `CHANGELOG.md` the full entry.
-  Release PRs write both. `readme.txt` keeps only the current minor series (5.7.x),
+  Release PRs write both. `readme.txt` keeps only the current minor series (6.1.x),
   because WordPress.org truncates the readme changelog at 5,000 words and
   `composer version:check` fails above 4,500. When a new minor series starts
   (for example 5.8.0), move the previous series out of `readme.txt` into
@@ -1083,7 +1083,7 @@ npm run env:stop                 # stop both wp-env sites
 - The 5.x AJAX actions and admin-post/admin-action handlers are deprecated
   shims for one release (`Includes\Legacy_Endpoints`, run the REST routes
   through `rest_do_request()`); remove them, and the `zerospam-action`
-  shims in `Legacy_Redirects`, in 6.1. `Core\Deprecated_Hooks` lists the
+  shims in `Legacy_Redirects`, in 6.2 (kept for 6.1). `Core\Deprecated_Hooks` lists the
   5.x screens' hooks until 7.0; it checks for callbacks once, on
   `admin_init`, so one added later in the request (or only on the front
   end) gets no notice. Left as it is (review of #463). The 5.x options of removed notices

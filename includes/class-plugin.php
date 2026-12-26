@@ -90,7 +90,7 @@ class Plugin {
 			new \ZeroSpam\Core\Admin\Admin_App();
 			// The 5.x screens' addresses redirect to the 6.0 pages (since 6.0.0).
 			new \ZeroSpam\Core\Admin\Legacy_Redirects();
-			// The 5.x screens' AJAX actions and form handlers, deprecated (removed in 6.1.0).
+			// The 5.x screens' AJAX actions and form handlers, deprecated (removed in 6.2.0).
 			new \ZeroSpam\Includes\Legacy_Endpoints();
 			// Hooks of the 5.x screens: a deprecation notice when something still uses one (removed in 7.0.0).
 			new \ZeroSpam\Core\Deprecated_Hooks();
@@ -110,6 +110,9 @@ class Plugin {
 
 		// Migrations — runs one-time data migrations on plugin update.
 		new \ZeroSpam\Includes\Migrations();
+
+		// Recommended settings after a bulk or network activation, once every module and migration has run.
+		add_action( 'init', array( \ZeroSpam\Core\Admin\Onboarding::class, 'apply_recommended' ), 20 );
 
 		// Site security.
 		new \ZeroSpam\Modules\Security\Security();
