@@ -251,6 +251,11 @@ class Utilities {
 	/**
 	 * Determines if an email is valid.
 	 *
+	 * Its domain must be able to receive email: it has a mail server (MX) or,
+	 * without one, an IPv4 or IPv6 address (RFC 5321, section 5.1). When the
+	 * DNS server gives no answer the address is accepted: that says nothing
+	 * about the sender.
+	 *
 	 * @param string $email Email address.
 	 */
 	public static function is_email( $email ) {
@@ -261,11 +266,25 @@ class Utilities {
 		// Check the email domain.
 		if ( function_exists( 'checkdnsrr' ) ) {
 			$email_domain = substr( $email, strpos( $email, '@' ) + 1 );
-			if ( ! checkdnsrr( $email_domain, 'MX' ) ) {
-				if ( ! ( checkdnsrr( $email_domain, 'A' ) ) || ! ( checkdnsrr( $email_domain, 'AAAA' ) ) ) {
-					return false;
+			$dns_types    = array(
+				'MX'   => DNS_MX,
+				'A'    => DNS_A,
+				'AAAA' => DNS_AAAA,
+			);
+
+			foreach ( $dns_types as $name => $type ) {
+				if ( checkdnsrr( $email_domain, $name ) ) {
+					return true;
+				}
+
+				// checkdnsrr() also says false when the lookup failed; dns_get_record() returns false only then (an empty array for no records).
+				// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A failed lookup raises a warning; it is handled here.
+				if ( function_exists( 'dns_get_record' ) && false === @dns_get_record( $email_domain, $type ) ) {
+					return true;
 				}
 			}
+
+			return false;
 		}
 
 		return true;

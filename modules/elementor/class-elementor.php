@@ -28,6 +28,66 @@ class Elementor {
 	public function __construct() {
 		add_filter( 'zerospam_settings', array( $this, 'settings' ), 10, 1 );
 		add_action( 'init', array( $this, 'init' ) );
+		add_filter( 'zerospam_log_secret_fields', array( $this, 'secret_fields' ), 10, 3 );
+	}
+
+	/**
+	 * Names the password fields of the logged form, which Elementor submits under an ID the form's owner can change.
+	 *
+	 * Runs for each blocked submission, and for entries logged before 6.0.4.
+	 *
+	 * @since 6.0.4
+	 *
+	 * @param string[] $names   Names of the fields that must not be logged.
+	 * @param string   $type    Log type.
+	 * @param array    $details Details of the detection.
+	 * @return string[]
+	 */
+	public function secret_fields( $names, $type, $details ) {
+		$post = 'elementor' === $type && isset( $details['data']['post'] ) && is_array( $details['data']['post'] ) ? $details['data']['post'] : array();
+
+		if ( empty( $post['post_id'] ) || ! is_scalar( $post['post_id'] ) || empty( $post['form_id'] ) || ! is_string( $post['form_id'] ) ) {
+			return $names;
+		}
+
+		$form = self::find_element( absint( $post['post_id'] ), $post['form_id'] );
+
+		// A global form is stored in its own template.
+		if ( ! empty( $form['templateID'] ) && is_scalar( $form['templateID'] ) ) {
+			$form = self::find_element( absint( $form['templateID'] ) );
+		}
+
+		foreach ( isset( $form['settings']['form_fields'] ) && is_array( $form['settings']['form_fields'] ) ? $form['settings']['form_fields'] : array() as $field ) {
+			if ( isset( $field['field_type'], $field['custom_id'] ) && 'password' === $field['field_type'] && is_string( $field['custom_id'] ) ) {
+				$names[] = $field['custom_id'];
+			}
+		}
+
+		return $names;
+	}
+
+	/**
+	 * Finds an element in the Elementor data of a post.
+	 *
+	 * @param int    $post_id    Post, page or template.
+	 * @param string $element_id Element ID; empty for the first element with form fields.
+	 * @return array<string, mixed> The element, or an empty array.
+	 */
+	private static function find_element( int $post_id, string $element_id = '' ): array {
+		$elements = json_decode( (string) get_post_meta( $post_id, '_elementor_data', true ), true );
+		$pending  = is_array( $elements ) ? array( $elements ) : array();
+
+		while ( $pending ) {
+			$item = array_pop( $pending );
+
+			if ( '' === $element_id ? isset( $item['settings']['form_fields'] ) : isset( $item['id'] ) && $item['id'] === $element_id ) {
+				return $item;
+			}
+
+			$pending = array_merge( $pending, array_values( array_filter( $item, 'is_array' ) ) );
+		}
+
+		return array();
 	}
 
 	/**

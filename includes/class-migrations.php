@@ -163,6 +163,42 @@ class Migrations {
 	private static int $usage_batch = 5000;
 
 	/**
+	 * Lock option of the log_secrets() migration.
+	 *
+	 * @var string
+	 */
+	private const LOG_SECRETS_LOCK_OPTION = 'zerospam_migration_lock_log_secrets';
+
+	/**
+	 * Option holding the last log_id log_secrets() processed.
+	 *
+	 * @var string
+	 */
+	private const LOG_SECRETS_CURSOR_OPTION = 'zerospam_migration_cursor_log_secrets';
+
+	/**
+	 * Log entries log_secrets() reads per request before resuming later.
+	 *
+	 * @var int
+	 */
+	public int $log_secrets_batch_size = 500;
+
+	/**
+	 * Bytes above which log_secrets() empties an entry instead of reading it:
+	 * decoding it could take more memory than the site has.
+	 *
+	 * @var int
+	 */
+	public int $log_secrets_max_bytes = 1048576;
+
+	/**
+	 * Seconds log_secrets() spends per request before resuming later.
+	 *
+	 * @var float
+	 */
+	public float $log_secrets_time_budget = 1.0;
+
+	/**
 	 * The settings that held an old default message, by module.
 	 *
 	 * @var array<string, string[]>
@@ -263,6 +299,7 @@ class Migrations {
 			'v6_spam_message_wording'      => array( $this, 'spam_message_wording' ),
 			'v6_usage_endpoint_privacy'    => array( $this, 'usage_endpoint_privacy' ),
 			'v6_blocked_domains_option'    => array( $this, 'blocked_domains_own_option' ),
+			'log_secrets'                  => array( $this, 'log_secrets' ),
 		);
 	}
 
@@ -1239,6 +1276,123 @@ class Migrations {
 		update_site_option( self::USAGE_CURSOR_OPTION, $to );
 
 		return false;
+	}
+
+	/**
+	 * Removes passwords and card details from the site's activity log.
+	 *
+	 * Before 6.0.4 a blocked submission was logged with every field, also the
+	 * password of a WooCommerce registration. Runs on `init`, also for
+	 * visitors: one batch per request and one request at a time.
+	 *
+	 * @since 6.0.4
+	 *
+	 * @return bool False to carry on with a later request, also after a
+	 *              database error (the secrets must not stay behind).
+	 */
+	public function log_secrets(): bool {
+		global $wpdb;
+
+		$table = $wpdb->prefix . DB::$tables['log'];
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Run-once migration of the plugin's own table.
+		if ( $table !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ) {
+			return '' === $wpdb->last_error;
+		}
+
+		if ( ! self::acquire_lock( self::LOG_SECRETS_LOCK_OPTION ) ) {
+			return false;
+		}
+
+		try {
+			return $this->clean_log_rows( $table );
+		} finally {
+			delete_option( self::LOG_SECRETS_LOCK_OPTION );
+		}
+	}
+
+	/**
+	 * Cleans one batch of log entries, continuing where the last one ended.
+	 *
+	 * @param string $table Full name of the log table.
+	 * @return bool True when the table is done.
+	 */
+	private function clean_log_rows( string $table ): bool {
+		global $wpdb;
+
+		$started = microtime( true );
+		$cursor  = (int) get_option( self::LOG_SECRETS_CURSOR_OPTION, 0 );
+
+		// The entries themselves are read one at a time: 500 large ones may not fit in memory.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Run-once migration of the plugin's own table, by primary key.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT `log_id`, `log_type`, `page_url`, LENGTH(`submission_data`) AS bytes FROM %i WHERE `log_id` > %d ORDER BY `log_id` LIMIT %d', $table, $cursor, $this->log_secrets_batch_size ), ARRAY_A );
+
+		if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
+			return false;
+		}
+
+		$done = count( $rows ) < $this->log_secrets_batch_size;
+
+		foreach ( $rows as $row ) {
+			if ( ! $this->clean_log_row( $table, $row ) ) {
+				$done = false;
+				break;
+			}
+
+			$cursor = (int) $row['log_id'];
+
+			if ( microtime( true ) - $started > $this->log_secrets_time_budget ) {
+				$done = $done && end( $rows ) === $row;
+				break;
+			}
+		}
+
+		if ( $done ) {
+			delete_option( self::LOG_SECRETS_CURSOR_OPTION );
+		} else {
+			update_option( self::LOG_SECRETS_CURSOR_OPTION, $cursor, false );
+		}
+
+		return $done;
+	}
+
+	/**
+	 * Cleans one log entry.
+	 *
+	 * @param string               $table Full name of the log table.
+	 * @param array<string, mixed> $row   The entry's log_id, log_type, page_url and bytes.
+	 * @return bool False after a database error.
+	 */
+	private function clean_log_row( string $table, array $row ): bool {
+		global $wpdb;
+
+		$id      = (int) $row['log_id'];
+		$url     = (string) $row['page_url'];
+		$changes = array();
+
+		if ( (int) $row['bytes'] > $this->log_secrets_max_bytes ) {
+			$changes['submission_data'] = (string) wp_json_encode( array( 'data' => Log_Privacy::REMOVED ) );
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Run-once migration of the plugin's own row.
+			$stored = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT `submission_data` FROM %i WHERE `log_id` = %d', $table, $id ) );
+
+			if ( '' !== $wpdb->last_error ) {
+				return false;
+			}
+
+			$clean = Log_Privacy::redact_stored( (string) $row['log_type'], $stored );
+
+			if ( $clean !== $stored ) {
+				$changes['submission_data'] = $clean;
+			}
+		}
+
+		if ( Log_Privacy::redact_url( $url ) !== $url ) {
+			$changes['page_url'] = Log_Privacy::redact_url( $url );
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Run-once migration of the plugin's own row.
+		return ! $changes || false !== $wpdb->update( $table, $changes, array( 'log_id' => $id ) );
 	}
 
 	/**
