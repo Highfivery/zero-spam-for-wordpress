@@ -85,6 +85,11 @@ class Comments {
 	 * @param array $commentdata Comment data array.
 	 */
 	public function preprocess_comments( $commentdata ) {
+		// XML-RPC signs its user in after init, where this filter is added for visitors only. The self-test runs as an administrator.
+		if ( is_user_logged_in() && ! \ZeroSpam\Core\Access::is_intercepting_termination() ) {
+			return $commentdata;
+		}
+
 		// @codingStandardsIgnoreLine
 		$post = \ZeroSpam\Core\Utilities::sanitize_array( $_POST );
 
@@ -242,7 +247,7 @@ class Comments {
 
 		$settings['comment_spam_folder'] = array(
 			'title'       => __( 'Keep detected comments in the spam folder', 'zero-spam' ),
-			'desc'        => __( 'Saves comments that look like spam under Comments › Spam for 30 days, so you can rescue a real one with “Not Spam”. You get no email about them. If many arrive in one day, the rest are refused. Turn this off to refuse them all and save none.', 'zero-spam' ),
+			'desc'        => __( 'Saves comments that look like spam under Comments › Spam for up to 30 days, so you can rescue a real one with “Not Spam”. You get no email about them. If many arrive in one day, the rest are refused. Turn this off to refuse them all and save none.', 'zero-spam' ),
 			'section'     => 'comments',
 			'module'      => 'comments',
 			'type'        => 'checkbox',

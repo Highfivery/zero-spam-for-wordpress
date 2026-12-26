@@ -88,12 +88,22 @@ final class Spam_Folder {
 	private static string $restore_status = '0';
 
 	/**
+	 * Held copy of the comment being sent again; 0 when there is none.
+	 *
+	 * @var int
+	 */
+	private static int $held_copy = 0;
+
+	/**
 	 * Adds the hooks. They stay on when comment protection or the setting is
 	 * off, because comments held earlier still need them.
 	 */
 	public static function register(): void {
 		add_filter( 'pre_comment_approved', array( self::class, 'status' ), PHP_INT_MAX, 2 );
 		add_action( 'comment_post', array( self::class, 'saved' ), 10, 3 );
+		add_filter( 'duplicate_comment_id', array( self::class, 'allow_second_try' ), 10, 2 );
+		add_action( 'wp_insert_comment', array( self::class, 'replace_held_copy' ), 10, 2 );
+		add_action( 'unspam_comment', array( self::class, 'before_unspam' ) );
 		add_filter( 'comment_post_redirect', array( self::class, 'show_held_page' ), PHP_INT_MAX, 2 );
 		add_action( 'transition_comment_status', array( self::class, 'status_changed' ), 10, 3 );
 		add_action( 'wp_scheduled_delete', array( self::class, 'delete_expired' ) );
@@ -191,6 +201,71 @@ final class Spam_Folder {
 		// WordPress schedules its clean-up only when someone opens the admin.
 		if ( ! wp_next_scheduled( 'wp_scheduled_delete' ) ) {
 			wp_schedule_event( time() + DAY_IN_SECONDS, 'daily', 'wp_scheduled_delete' );
+		}
+	}
+
+	/**
+	 * Lets a person send a held comment again when the new one passes the checks.
+	 *
+	 * WordPress would refuse the same text as a duplicate. The held copy stays
+	 * until the new comment is saved, because WordPress can still refuse that
+	 * one, for example when two arrive within 15 seconds.
+	 *
+	 * @param int|string|null $duplicate_id Comment with the same text and author.
+	 * @param array           $commentdata  Comment data.
+	 * @return int|string|null
+	 */
+	public static function allow_second_try( $duplicate_id, $commentdata ) {
+		self::$held_copy = 0;
+
+		if (
+			! $duplicate_id ||
+			! is_array( $commentdata ) ||
+			isset( $commentdata['comment_meta'][ self::META ] ) ||
+			'spam' !== wp_get_comment_status( (int) $duplicate_id ) ||
+			! self::checks( (int) $duplicate_id )
+		) {
+			return $duplicate_id;
+		}
+
+		self::$held_copy = (int) $duplicate_id;
+
+		return 0;
+	}
+
+	/**
+	 * Deletes the held copy once the same comment is saved and is not spam itself.
+	 *
+	 * @param int        $comment_id Comment ID.
+	 * @param WP_Comment $comment    The new comment.
+	 */
+	public static function replace_held_copy( $comment_id, $comment ): void {
+		$held = self::$held_copy ? get_comment( self::$held_copy ) : null;
+
+		if ( ! $held || ! $comment instanceof WP_Comment || $held->comment_content !== $comment->comment_content ) {
+			return;
+		}
+
+		self::$held_copy = 0;
+
+		if ( ! in_array( $comment->comment_approved, array( 'spam', 'trash' ), true ) ) {
+			wp_delete_comment( $held, true );
+		}
+	}
+
+	/**
+	 * Before "Not spam": without a moderator, a held comment becomes pending, never published.
+	 *
+	 * Another plugin can restore spam without a user, as Akismet does when it
+	 * corrects itself. That says nothing about the check that held the comment.
+	 *
+	 * @param int|string $comment_id Comment ID.
+	 */
+	public static function before_unspam( $comment_id ): void {
+		$comment_id = (int) $comment_id;
+
+		if ( self::checks( $comment_id ) && ! current_user_can( 'edit_comment', $comment_id ) ) {
+			update_comment_meta( $comment_id, '_wp_trash_meta_status', '0' );
 		}
 	}
 
@@ -517,7 +592,7 @@ final class Spam_Folder {
 				<?php
 				printf(
 					/* translators: %d: number of days. */
-					esc_html__( 'Zero Spam keeps the comments it detects here for %d days, then deletes them. If one is from a real person, choose “Not Spam”.', 'zero-spam' ),
+					esc_html__( 'Zero Spam keeps the comments it detects here for up to %d days, then deletes them. If one is from a real person, choose “Not Spam”.', 'zero-spam' ),
 					(int) self::DAYS
 				);
 				?>

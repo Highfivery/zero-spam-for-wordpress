@@ -142,7 +142,8 @@ filters, `zerospam_access_checks`), logs with `DB::log()` and fires
 `Modules\Comments\Spam_Folder` holds a detected comment as an ordinary
 WordPress comment with the status `spam`. The comment meta `_zerospam_held`
 (the failed checks) is what makes it Zero Spam's: only marked comments are
-explained, counted and deleted after 30 days. Any change to approved,
+explained, counted and deleted after 30 days. Restored without a user who
+can edit it, a held comment is pending, never published. Any change to approved,
 pending or spam removes the mark, so spam the owner marked is theirs. The
 privacy exporter and eraser cover held comments, because core's skip spam. The hooks stay on when
 the setting is off, for comments held earlier. The clean-up runs on core's

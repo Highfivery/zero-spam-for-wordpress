@@ -22,7 +22,7 @@ Most anti-spam tools either let spam in and leave you to sort it, or make every 
 = Why site owners choose Zero Spam =
 
 * **No captchas.** Visitors don't click on traffic lights, so you keep the comments, sign-ups and sales a captcha drives away.
-* **No queue to work through.** Detected comments wait in WordPress's spam folder and are deleted after 30 days, without an email. Look there only when you want to rescue one.
+* **No queue to work through.** Detected comments wait in WordPress's spam folder and are deleted after 30 days at most, without an email. Look there only when you want to rescue one.
 * **Protected in about a minute.** Activate it and a short guided setup turns on the recommended protection.
 * **See exactly what was stopped.** A clear overview, a searchable activity log and reports by day, hour, type and country.
 * **You can't lock yourself out.** Your own address is never blocked, and if anything goes wrong an emailed rescue link gets you back in.
@@ -95,7 +95,7 @@ Install and activate Zero Spam, then follow its short setup. Comment protection 
 
 = What happens to a comment Zero Spam detects? =
 
-It goes to Comments › Spam, with the reason in plain words, and is deleted after 30 days. If it is from a real person, choose "Not Spam": the comment is published, or waits for your approval if your site approves comments by hand. The commenter sees that the comment is waiting for a check. Zero Spam keeps at most 100 comments a day; during a flood the rest are refused. To refuse every detected comment instead, turn off "Keep detected comments in the spam folder" under Zero Spam › Protection › Detection › Comments.
+It goes to Comments › Spam, with the reason in plain words, and stays there for up to 30 days. Another anti-spam plugin may delete it sooner. If it is from a real person, choose "Not Spam": the comment is published, or waits for your approval if your site approves comments by hand. The commenter sees that the comment is waiting for a check. Zero Spam keeps at most 100 comments a day; during a flood the rest are refused. To refuse every detected comment instead, turn off "Keep detected comments in the spam folder" under Zero Spam › Protection › Detection › Comments.
 
 = How do I stop fake user registrations in WordPress? =
 
@@ -159,7 +159,7 @@ Yes. Settings can be read and changed through the REST API (with Application Pas
 
 = Does deleting Zero Spam remove its data? =
 
-Yes, by default: its settings, activity log, blocks and statistics are removed. Comments still in the spam folder stay there as ordinary spam, which WordPress never deletes by itself. To keep them for a later reinstall, turn off "Delete data on uninstall" under Zero Spam › Settings › Logging & data first. On a network, each site follows its own setting unless the network locks it.
+Yes, by default: its settings, activity log, blocks and statistics are removed. To keep them for a later reinstall, turn off "Delete data on uninstall" under Zero Spam › Settings › Logging & data first. On a network, each site follows its own setting unless the network locks it. Comments still in the spam folder are not deleted: they stay there as ordinary spam, which WordPress never deletes by itself.
 
 = How do I report a security issue? =
 
@@ -219,7 +219,7 @@ When you enter an API key for one of these services, the IP address of visitors 
 
 = Unreleased =
 
-* **feat(comments):** a comment that looks like spam is no longer thrown away. It waits under Comments › Spam for 30 days with the reason, and "Not Spam" brings a real one back. Your site counts how often that happens, so you can see which check is wrong. On by default, also on updated sites; one switch under Protection brings the old block page back.
+* **feat(comments):** a comment that looks like spam is no longer thrown away. It waits under Comments › Spam for up to 30 days with the reason, and "Not Spam" brings a real one back. Your site counts how often that happens, so you can see which check is wrong. On by default, also on updated sites; one switch under Protection brings the old block page back.
 
 = v6.0.4 =
 

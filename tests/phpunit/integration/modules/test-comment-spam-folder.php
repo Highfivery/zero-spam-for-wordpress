@@ -7,6 +7,7 @@
 
 declare( strict_types=1 );
 
+use ZeroSpam\Core\Access;
 use ZeroSpam\Core\Settings;
 use ZeroSpam\Core\Utilities;
 use ZeroSpam\Modules\Comments\Comments;
@@ -306,6 +307,146 @@ class Test_Comment_Spam_Folder extends TestCase {
 			),
 			Spam_Folder::counts()
 		);
+	}
+
+	/**
+	 * Restored without a user, as by another plugin's webhook, a held comment waits for the owner; other spam does not.
+	 */
+	public function test_restore_without_a_moderator_never_publishes(): void {
+		$held  = (int) $this->submit()->comment_ID;
+		$other = self::factory()->comment->create( array( 'comment_approved' => 'spam' ) );
+		add_comment_meta( $other, '_wp_trash_meta_status', '1' );
+		$this->assertSame( '1', get_comment_meta( $held, '_wp_trash_meta_status', true ) );
+		wp_set_current_user( 0 );
+
+		wp_unspam_comment( $held );
+		wp_unspam_comment( $other );
+
+		$this->assertSame( 'unapproved', wp_get_comment_status( $held ) );
+		$this->assertSame( 'approved', wp_get_comment_status( $other ) );
+	}
+
+	/**
+	 * A held comment sent again is accepted when it passes the checks, and takes the held one's place.
+	 */
+	public function test_second_try_that_passes_replaces_the_held_comment(): void {
+		$held = $this->submit( true, 'My real comment.' );
+
+		$second = $this->submit_again( $held, false );
+
+		$this->assertInstanceOf( WP_Comment::class, $second );
+		$this->assertSame( '1', $second->comment_approved );
+		$this->assertNull( get_comment( (int) $held->comment_ID ) );
+	}
+
+	/**
+	 * Detected again, it is a duplicate, and one held copy stays.
+	 */
+	public function test_second_try_that_is_detected_is_a_duplicate(): void {
+		$held = $this->submit( true, 'My real comment.' );
+
+		$second = $this->submit_again( $held, true );
+
+		$this->assertWPError( $second );
+		$this->assertSame( 'comment_duplicate', $second->get_error_code() );
+		$this->assertSame( 'spam', wp_get_comment_status( (int) $held->comment_ID ) );
+	}
+
+	/**
+	 * A second try that WordPress refuses for another reason does not cost the held copy.
+	 */
+	public function test_refused_second_try_keeps_the_held_comment(): void {
+		$held = $this->submit( true, 'My real comment.' );
+
+		$second = $this->submit_again( $held, false, 0 );
+
+		$this->assertWPError( $second );
+		$this->assertSame( 'comment_flood', $second->get_error_code() );
+		$this->assertSame( 'spam', wp_get_comment_status( (int) $held->comment_ID ) );
+	}
+
+	/**
+	 * A duplicate of a comment Zero Spam does not hold stays a duplicate.
+	 */
+	public function test_other_duplicates_stay_duplicates(): void {
+		$published = $this->submit( false, 'My real comment.' );
+
+		$this->assertSame( 'comment_duplicate', $this->submit_again( $published, false )->get_error_code() );
+	}
+
+	/**
+	 * Sends a comment again, from the same person.
+	 *
+	 * @param WP_Comment $comment The first one.
+	 * @param bool       $bot     Whether the honeypot is filled in.
+	 * @param int        $minutes Minutes after the first one.
+	 * @return WP_Comment|WP_Error
+	 */
+	private function submit_again( WP_Comment $comment, bool $bot, int $minutes = 1 ) {
+		if ( $minutes > 0 ) {
+			$this->age( (int) $comment->comment_ID, 0 );
+		}
+
+		$_POST = array(
+			'comment_post_ID' => (string) $this->post_id,
+			'author'          => $comment->comment_author,
+			'email'           => $comment->comment_author_email,
+			'url'             => '',
+			'comment'         => $comment->comment_content,
+		);
+		if ( $bot ) {
+			$_POST[ Utilities::get_honeypot() ] = 'filled';
+		}
+
+		return wp_handle_comment_submission( $_POST );
+	}
+
+	/**
+	 * An owner's reply from an app: XML-RPC signs the user in after the filter was added. Without a user it is still checked.
+	 */
+	public function test_signed_in_xmlrpc_comment_is_not_checked(): void {
+		require_once ABSPATH . WPINC . '/class-IXR.php';
+		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
+		update_option( 'disallowed_keys', 'forbiddenword' );
+		add_filter( 'xmlrpc_enabled', '__return_true', 20 );
+		$user    = self::factory()->user->create_and_get(
+			array(
+				'role'      => 'administrator',
+				'user_pass' => 'app-test-only',
+			)
+		);
+		$server  = new wp_xmlrpc_server();
+		$comment = static fn( string $content ): array => array(
+			'content'      => $content,
+			'author'       => 'Visitor',
+			'author_email' => 'visitor@example.com',
+		);
+
+		$signed_in = $server->wp_newComment( array( 1, $user->user_login, 'app-test-only', $this->post_id, $comment( 'A forbiddenword reply.' ) ) );
+		$this->assertIsInt( $signed_in );
+		$this->assertSame( 'approved', wp_get_comment_status( $signed_in ) );
+		$this->assertSame( 0, $this->count_log_rows( array( 'log_type' => 'comment' ) ) );
+
+		wp_set_current_user( 0 );
+		$_SERVER['REMOTE_ADDR'] = '198.51.100.251';
+		add_filter( 'xmlrpc_allow_anonymous_comments', '__return_true' );
+		$anonymous = $server->wp_newComment( array( 1, '', '', $this->post_id, $comment( 'Another forbiddenword.' ) ) );
+		$this->assertSame( 'spam', wp_get_comment_status( (int) $anonymous ) );
+	}
+
+	/**
+	 * The self-test runs as an administrator and still sees the comment stopped.
+	 */
+	public function test_self_test_still_checks_a_signed_in_user(): void {
+		$this->as_role( 'administrator' );
+
+		$stopped = Access::intercept_termination(
+			function (): void {
+				$this->submit();
+			}
+		);
+
+		$this->assertTrue( $stopped );
 	}
 
 	/**
