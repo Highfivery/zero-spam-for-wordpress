@@ -80,6 +80,16 @@ final class Onboarding {
 	const RECOMMENDED = 'recommended';
 
 	/**
+	 * Value of OPTION while the recommended settings are being stored: a
+	 * request that finds it, and no other running, finishes the work.
+	 *
+	 * @since 6.1.0
+	 *
+	 * @var string
+	 */
+	const RECOMMENDED_STARTED = 'recommended-started';
+
+	/**
 	 * Value of OPTION after a network activation (on the site it ran on):
 	 * the next page load there stores the recommended network defaults.
 	 *
@@ -191,7 +201,7 @@ final class Onboarding {
 	 * @since 6.1.0
 	 */
 	public static function apply_recommended(): void {
-		if ( ! in_array( get_option( self::OPTION ), array( self::RECOMMENDED, self::RECOMMENDED_NETWORK ), true ) || ! Migrations::acquire_lock( self::LOCK_OPTION ) ) {
+		if ( ! in_array( get_option( self::OPTION ), array( self::RECOMMENDED, self::RECOMMENDED_STARTED, self::RECOMMENDED_NETWORK ), true ) || ! Migrations::acquire_lock( self::LOCK_OPTION ) ) {
 			return;
 		}
 
@@ -199,12 +209,16 @@ final class Onboarding {
 			// Another request may have done it since this one read its options.
 			wp_cache_delete( 'alloptions', 'options' );
 			wp_cache_delete( self::OPTION, 'options' );
+			wp_cache_delete( get_current_network_id() . ':' . Network_Settings::META_KEY, 'site-options' );
+			wp_cache_delete( get_current_network_id() . ':notoptions', 'site-options' );
 
 			$flag = get_option( self::OPTION );
 			$done = false;
 
-			if ( self::RECOMMENDED === $flag ) {
-				if ( ! self::is_configured() ) {
+			if ( self::RECOMMENDED === $flag || self::RECOMMENDED_STARTED === $flag ) {
+				// auto_configure() sets zerospam_configured last: without it, a started run did not finish.
+				if ( self::RECOMMENDED_STARTED === $flag ? ! get_option( 'zerospam_configured' ) : ! self::is_configured() ) {
+					update_option( self::OPTION, self::RECOMMENDED_STARTED, true );
 					// What the network has set, locked or not, stays the network's.
 					Settings::auto_configure( array_merge( self::NEEDS_OWNER, array_map( 'strval', array_keys( Network_Settings::cached_without_lists()['settings'] ) ) ) );
 				}
@@ -241,7 +255,17 @@ final class Onboarding {
 			return false;
 		}
 
-		$sites = Network_Report::site_ids( Network_Report::MAX_SITES + 1 );
+		// Archived and other inactive sites too: they follow the network when they return.
+		$sites = array_map(
+			'intval',
+			get_sites(
+				array(
+					'fields'     => 'ids',
+					'network_id' => get_current_network_id(),
+					'number'     => Network_Report::MAX_SITES + 1,
+				)
+			)
+		);
 
 		return count( $sites ) <= Network_Report::MAX_SITES && ! self::sites_have_settings( $sites );
 	}
@@ -250,13 +274,20 @@ final class Onboarding {
 	 * Whether any of the sites stores a Zero Spam setting of its own. The
 	 * switches the migrations write down as on by themselves on a single site
 	 * (Migrations::security_switches() and uninstall_flag()) are nobody's
-	 * choice.
+	 * choice. Sites that cannot be read count as set up.
 	 *
 	 * @param int[] $sites Blog IDs.
 	 */
 	private static function sites_have_settings( array $sites ): bool {
+		global $wpdb;
+
 		foreach ( array_chunk( $sites, Network_Report::CHUNK ) as $chunk ) {
-			foreach ( Network_Report::stored_settings( $chunk ) as $stored ) {
+			$settings = Network_Report::stored_settings( $chunk );
+			if ( '' !== $wpdb->last_error ) {
+				return true;
+			}
+
+			foreach ( $settings as $stored ) {
 				foreach ( array_merge( Security::DEFAULT_ON, array( 'delete_data_on_uninstall' ) ) as $key ) {
 					if ( 'enabled' === ( $stored[ $key ] ?? null ) ) {
 						unset( $stored[ $key ] );

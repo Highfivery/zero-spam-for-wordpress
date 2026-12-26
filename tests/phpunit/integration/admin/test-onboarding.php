@@ -241,6 +241,42 @@ class Test_Onboarding extends TestCase {
 	}
 
 	/**
+	 * A run that stopped halfway (the core settings are stored, the rest is
+	 * not) is finished by the next request.
+	 */
+	public function test_apply_recommended_finishes_a_stopped_run(): void {
+		update_option( Onboarding::OPTION, Onboarding::RECOMMENDED_STARTED );
+		update_option( 'zero-spam-settings', array( 'log_blocked_ips' => 'enabled' ) );
+
+		Onboarding::apply_recommended();
+
+		$this->assertSame( 'enabled', Settings::get_settings( 'verify_comments' ) );
+		$this->assertFalse( get_option( Onboarding::OPTION ) );
+	}
+
+	/**
+	 * A site whose settings cannot be read counts as set up.
+	 *
+	 * @group ms-required
+	 */
+	public function test_network_activation_stops_when_a_site_cannot_be_read(): void {
+		global $wpdb;
+		delete_site_option( Network_Settings::META_KEY );
+		$id = self::factory()->blog->create();
+		$wpdb->update( $wpdb->blogs, array( 'archived' => 1 ), array( 'blog_id' => $id ) );
+		clean_blog_cache( $id );
+
+		$break = static fn( $query ) => str_replace( $wpdb->get_blog_prefix( $id ) . 'options', $wpdb->base_prefix . 'missing_options', $query );
+		add_filter( 'query', $break );
+		Onboarding::on_activation( true );
+		remove_filter( 'query', $break );
+		$this->assertFalse( get_option( Onboarding::OPTION ) );
+
+		Onboarding::on_activation( true );
+		$this->assertSame( Onboarding::RECOMMENDED_NETWORK, get_option( Onboarding::OPTION ) );
+	}
+
+	/**
 	 * A network activation stores unlocked network defaults: existing and new
 	 * sites follow them. No site gets an email, and the audit log has one
 	 * automatic entry.
