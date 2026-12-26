@@ -52,4 +52,4 @@ Additionally, you have the option to contribute to Zero Spam's improvement by en
 
 ## Like what you see?
 
-<a href="https://studio.highfivery.com/"><img src="https://studio.highfivery.com/wp-content/uploads/2026/01/open-source-banner.png" width="850" alt="Learn more about Highfivery LLC"></a>
+<a href="https://www.highfivery.com/"><img src=".github/open-source-banner.png" width="850" alt="Learn more about Highfivery LLC"></a>

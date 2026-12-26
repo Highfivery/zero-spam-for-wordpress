@@ -17,7 +17,7 @@
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Highfivery LLC
- * Author URI:        https://studio.highfivery.com/
+ * Author URI:        https://www.highfivery.com/
  * Text Domain:       zero-spam
  * Domain Path:       /languages
  * License:           GPL v2 or later
