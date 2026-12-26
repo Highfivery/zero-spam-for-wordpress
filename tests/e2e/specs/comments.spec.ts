@@ -34,8 +34,32 @@ test.describe( 'Comment protection', () => {
 		expect( await zs.logRows( { ip: visitor.ip } ) ).toEqual( [] );
 	} );
 
+	test( 'a detected comment waits in the spam folder with its reason, and "Not spam" brings it back and counts it', async ( { bot, zs, page, gallery } ) => {
+		const { postId, honeypot } = await scrapeForm( bot.request );
+		const text = `Held comment ${ Date.now() }`;
+		const response = await bot.request.post( 'wp-comments-post.php', {
+			form: { comment_post_ID: postId, author: 'Held Person', email: 'held@example.com', comment: text, [ honeypot ]: 'filled' },
+			maxRedirects: 0,
+		} );
+		expect( response.status(), 'the comment was saved' ).toBe( 200 );
+		expect( await response.text() ).toContain( 'It is waiting for a check.' );
+		const rows = await zs.logRows( { ip: bot.ip, type: 'comment' } );
+		expect( rows.map( ( r ) => r.submission_data?.failed ) ).toContain( 'honeypot' );
+
+		await page.goto( 'wp-admin/edit-comments.php?comment_status=spam' );
+		const row = page.locator( '#the-comment-list tr', { hasText: text } );
+		await expect( row ).toContainText( 'A hidden field was filled in.' );
+		await gallery.capture( page, 'the held comment on the spam list' );
+		await row.hover();
+		await row.locator( '.unspam a' ).click();
+		await expect( row ).toBeHidden();
+
+		await page.reload();
+		await expect( page.locator( '.notice', { hasText: 'Zero Spam keeps the comments' } ) ).toContainText( /Hidden field: \d+/ );
+	} );
+
 	test( 'Stop Forum Spam: a comment from a listed email is blocked and logged with a real reason', async ( { visitor, zs } ) => {
-		await zs.set( { stop_forum_spam: 'enabled' } );
+		await zs.set( { stop_forum_spam: 'enabled', comment_spam_folder: false } );
 		const form = new CommentForm( visitor.page );
 		await form.goto();
 		await form.fill( { author: 'Listed Person', email: 'e2e-sfs-listed@example.com', comment: `Listed ${ Date.now() }` } );
@@ -44,7 +68,8 @@ test.describe( 'Comment protection', () => {
 		expect( rows.map( ( r ) => r.submission_data?.failed ) ).toEqual( [ 'stop_forum_spam_email' ] );
 	} );
 
-	test( 'a bot that fills the honeypot is blocked with the comment spam message and logged as comment/honeypot', async ( { bot, zs, page, gallery } ) => {
+	test( 'a bot that fills the honeypot is refused with the comment spam message when the spam folder is off, and logged as comment/honeypot', async ( { bot, zs, page, gallery } ) => {
+		await zs.set( { comment_spam_folder: false } );
 		const { postId, honeypot } = await scrapeForm( bot.request );
 		expect( honeypot, 'the honeypot field is rendered' ).not.toBe( '' );
 
@@ -69,6 +94,7 @@ test.describe( 'Comment protection', () => {
 
 	test( 'a bot without JavaScript (no David Walsh key) is blocked and logged; the key still arrives through admin-ajax when REST is blocked', async ( { bot, zs, visitor } ) => {
 		await test.step( 'a form post without the key is blocked', async () => {
+			await zs.set( { comment_spam_folder: false } );
 			const { postId, honeypot } = await scrapeForm( bot.request );
 			const response = await bot.request.post( 'wp-comments-post.php', {
 				form: { comment_post_ID: postId, author: 'Bot', email: 'bot@example.com', comment: `No JS ${ Date.now() }`, ...( honeypot ? { [ honeypot ]: '' } : {} ) },

@@ -398,6 +398,7 @@ class Test_Admin_Safe_IPs extends TestCase {
 		update_option( Admin_Safe_IPs::OPTION, array( self::PUBLIC_IP ), false );
 		$this->set_setting( 'verify_comments', 'enabled', 'comments' );
 		$this->set_setting( 'log_blocked_comments', 'enabled', 'comments' );
+		$this->set_setting( 'comment_spam_folder', 'disabled', 'comments' );
 		$this->set_request( '/wp-comments-post.php', self::PUBLIC_IP );
 		$_POST[ \ZeroSpam\Core\Utilities::get_honeypot() ] = 'i-am-a-bot';
 

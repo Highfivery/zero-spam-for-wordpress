@@ -126,6 +126,8 @@ abstract class TestCase extends WP_UnitTestCase {
 		'zerospam_migration_cursor_canonical_blocked_ips',
 		'zerospam_migration_lock_canonical_blocked_ips',
 		'zerospam_migration_lock_network',
+		'zerospam_not_spam_comment',
+		'zerospam_not_spam_comment_honeypot',
 		'zerospam_onboarding',
 		'zerospam_onboarding_steps',
 		'zerospam_proxy_detection_since',
