@@ -1469,6 +1469,8 @@ add_action(
 							delete_site_transient( $transient . '_' . get_current_network_id() );
 						}
 						delete_site_option( 'zerospam_network_settings' );
+						delete_site_option( 'zerospam_network_setup_dismissed' );
+						delete_site_transient( 'zerospam_network_needs_setup_' . get_current_network_id() );
 						delete_site_option( 'zero-spam-network-zerospam' );
 						delete_site_option( 'zerospam_network_notifications_enabled' );
 						delete_site_option( 'zerospam_network_settings_notifications_enabled' );

@@ -17,6 +17,7 @@ use ZeroSpam\Includes\Migrations;
 use ZeroSpam\Includes\Network_Report;
 use ZeroSpam\Includes\Network_Settings;
 use ZeroSpam\Includes\Network_Settings_Manager;
+use ZeroSpam\Includes\Rest\Protection_Controller;
 use ZeroSpam\Modules\Security\Security;
 
 // Security Note: Blocks direct access to the plugin PHP files.
@@ -49,7 +50,8 @@ defined( 'ABSPATH' ) || die();
  * marks the site configured and ends a pending setup; the setup's own
  * requests carry the `X-ZeroSpam-Setup` header so they do not.
  *
- * Neither shows anything outside Zero Spam's own screens.
+ * Neither shows anything outside Zero Spam's own screens. A site nobody has
+ * set up gets a notice on the Dashboard and Plugins screens (Setup_Notice).
  *
  * @since 6.0.0
  */
@@ -155,6 +157,15 @@ final class Onboarding {
 	const NEEDS_OWNER = array( 'zerospam', 'project_honeypot' );
 
 	/**
+	 * Sections of Protection_Controller::SWITCHES that check no visitor.
+	 *
+	 * @since 6.1.1
+	 *
+	 * @var string[]
+	 */
+	const NOT_CHECKS = array( 'security', 'api-monitoring', 'debug' );
+
+	/**
 	 * Activation: flags a fresh install for first-run setup, or for the
 	 * recommended settings.
 	 *
@@ -206,11 +217,7 @@ final class Onboarding {
 		}
 
 		try {
-			// Another request may have done it since this one read its options.
-			wp_cache_delete( 'alloptions', 'options' );
-			wp_cache_delete( self::OPTION, 'options' );
-			wp_cache_delete( get_current_network_id() . ':' . Network_Settings::META_KEY, 'site-options' );
-			wp_cache_delete( get_current_network_id() . ':notoptions', 'site-options' );
+			self::forget_cached_options();
 
 			$flag = get_option( self::OPTION );
 			$done = false;
@@ -219,8 +226,7 @@ final class Onboarding {
 				// auto_configure() sets zerospam_configured last: without it, a started run did not finish.
 				if ( self::RECOMMENDED_STARTED === $flag ? ! get_option( 'zerospam_configured' ) : ! self::is_configured() ) {
 					update_option( self::OPTION, self::RECOMMENDED_STARTED, true );
-					// What the network has set, locked or not, stays the network's.
-					Settings::auto_configure( array_merge( self::NEEDS_OWNER, array_map( 'strval', array_keys( Network_Settings::cached_without_lists()['settings'] ) ) ) );
+					self::turn_on_recommended();
 				}
 				$done = self::is_configured();
 			} elseif ( self::RECOMMENDED_NETWORK === $flag ) {
@@ -236,10 +242,148 @@ final class Onboarding {
 	}
 
 	/**
+	 * Stores the recommended settings on this site, without NEEDS_OWNER.
+	 * What the network has set, locked or not, stays the network's.
+	 *
+	 * @since 6.1.1
+	 */
+	public static function turn_on_recommended(): void {
+		Settings::auto_configure( array_merge( self::NEEDS_OWNER, self::network_keys() ) );
+	}
+
+	/**
+	 * Whether nobody has set this site up and none of its checks is on, so
+	 * the recommended ones can be offered (Setup_Notice): a site activated in
+	 * bulk or for the whole network before 6.1.0, or one whose first-run
+	 * setup was never finished. Not when settings are stored here (what is
+	 * off is then the owner's choice), when a check is on through the
+	 * network's defaults, or when the network decides every check itself.
+	 *
+	 * @since 6.1.1
+	 */
+	public static function needs_setup(): bool {
+		if ( self::is_configured() || in_array( get_option( self::OPTION ), array( self::RECOMMENDED, self::RECOMMENDED_STARTED, self::RECOMMENDED_NETWORK ), true ) ) {
+			return false;
+		}
+
+		$settings = Settings::get_settings_without_lists();
+		$offered  = false;
+
+		foreach ( array_diff_key( Protection_Controller::SWITCHES, array_flip( self::NOT_CHECKS ) ) as $switches ) {
+			foreach ( $switches as $key ) {
+				if ( ! isset( $settings[ $key ] ) || Settings_Schema::is_default_on( $settings[ $key ] ) ) {
+					continue;
+				}
+
+				if ( 'enabled' === ( $settings[ $key ]['value'] ?? null ) ) {
+					return false;
+				}
+
+				$offered = $offered || ( 'enabled' === ( $settings[ $key ]['recommended'] ?? null ) && ! in_array( $key, array_merge( self::NEEDS_OWNER, self::network_keys() ), true ) );
+			}
+		}
+
+		// Last, because it costs a query: 5.x could store a module's settings without the flag.
+		return $offered && ! self::sites_have_settings( array( get_current_blog_id() ) );
+	}
+
+	/**
+	 * Whether the recommended checks can be offered for the whole network:
+	 * neither it nor any of its sites has Zero Spam settings (the rule a
+	 * network activation follows).
+	 *
+	 * @since 6.1.1
+	 */
+	public static function network_needs_setup(): bool {
+		return is_multisite() && self::RECOMMENDED_NETWORK !== get_option( self::OPTION ) && self::is_unused_network();
+	}
+
+	/**
+	 * Turns the recommended checks on for this site because an administrator
+	 * asked, unless it was set up meanwhile.
+	 *
+	 * @since 6.1.1
+	 *
+	 * @return string `on`, `already` (nothing changed) or `failed`.
+	 */
+	public static function turn_on_for_site(): string {
+		return self::turn_on_locked(
+			static function (): string {
+				if ( ! self::needs_setup() ) {
+					return 'already';
+				}
+				self::turn_on_recommended();
+
+				return self::is_configured() ? 'on' : 'failed';
+			}
+		);
+	}
+
+	/**
+	 * Turns the recommended checks on as defaults for every site because a
+	 * network administrator asked, unless the network is in use already.
+	 *
+	 * @since 6.1.1
+	 *
+	 * @return string `on`, `already` (nothing changed) or `failed`.
+	 */
+	public static function turn_on_for_network(): string {
+		return self::turn_on_locked(
+			static function (): string {
+				if ( ! self::network_needs_setup() ) {
+					return 'already';
+				}
+
+				return self::recommend_to_network( get_current_user_id() ) ? 'on' : 'failed';
+			}
+		);
+	}
+
+	/**
+	 * Runs one of the two above, one request at a time and with fresh options.
+	 *
+	 * @param callable $work Returns the result.
+	 * @return string The result; `failed` while another request holds the lock.
+	 */
+	private static function turn_on_locked( callable $work ): string {
+		if ( ! Migrations::acquire_lock( self::LOCK_OPTION ) ) {
+			return 'failed';
+		}
+
+		try {
+			self::forget_cached_options();
+
+			return $work();
+		} finally {
+			delete_option( self::LOCK_OPTION );
+		}
+	}
+
+	/**
+	 * Another request may have set the site or network up since this one read
+	 * its options.
+	 */
+	private static function forget_cached_options(): void {
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( self::OPTION, 'options' );
+		wp_cache_delete( get_current_network_id() . ':' . Network_Settings::META_KEY, 'site-options' );
+		wp_cache_delete( get_current_network_id() . ':notoptions', 'site-options' );
+	}
+
+	/**
+	 * Keys of the settings the network has set, locked or not.
+	 *
+	 * @return string[]
+	 */
+	private static function network_keys(): array {
+		return array_map( 'strval', array_keys( Network_Settings::cached_without_lists()['settings'] ) );
+	}
+
+	/**
 	 * Whether the network administrator has stored any network setting (also
 	 * in the 5.x option, which a migration merges after the activation).
 	 */
-	private static function network_has_settings(): bool {
+	public static function network_has_settings(): bool {
 		$store = Settings_Schema::normalize_network_store( get_site_option( Network_Settings::META_KEY, array() ) );
 
 		return ! empty( $store['settings'] ) || ! empty( get_site_option( Migrations::LEGACY_NETWORK_OPTION ) );
@@ -312,18 +456,20 @@ final class Onboarding {
 	 *
 	 * Added as a new option in one write, so no site's administrator gets
 	 * the "network settings changed" email, and recorded once in the audit
-	 * log as automatic: the visitor whose request this is changed nothing.
+	 * log. After an activation the entry is automatic: the visitor whose
+	 * request this is changed nothing.
 	 *
+	 * @param int $user_id The network administrator who asked for it, or 0 after an activation.
 	 * @return bool Whether they were stored.
 	 */
-	private static function recommend_to_network(): bool {
+	private static function recommend_to_network( int $user_id = 0 ): bool {
 		$values = array();
 		foreach ( Settings::get_settings_without_lists() as $key => $setting ) {
 			if ( 'checkbox' === ( $setting['type'] ?? '' ) && 'enabled' === ( $setting['recommended'] ?? null ) && ! in_array( $key, array_merge( self::NEEDS_OWNER, array( 'widget_enabled' ) ), true ) ) {
 				$values[ $key ] = array(
 					'value'      => 'enabled',
 					'locked'     => false,
-					'updated_by' => 0,
+					'updated_by' => $user_id,
 					'updated_at' => current_time( 'mysql' ),
 				);
 			}
@@ -339,10 +485,12 @@ final class Onboarding {
 			'migrate',
 			null,
 			null,
-			__( 'Turned the recommended checks on for every site, because the plugin was activated for the whole network.', 'zero-spam' ),
+			$user_id
+				? __( 'Turned the recommended checks on for every site.', 'zero-spam' )
+				: __( 'Turned the recommended checks on for every site, because the plugin was activated for the whole network.', 'zero-spam' ),
 			array(),
 			0,
-			true
+			0 === $user_id
 		);
 
 		return true;

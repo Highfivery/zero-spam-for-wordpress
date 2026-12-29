@@ -32,6 +32,8 @@ defined( 'ABSPATH' ) || die();
  * - `safe-ip`: the administrator's address was saved as one that is never
  *   locked out (Admin_Safe_IPs). Shown once to that administrator;
  *   dismissing it removes it.
+ * - `setup`: no check is on because nobody has set the site up
+ *   (Setup_Notice). Dismissed once, it stays away.
  *
  * @since 6.0.0
  */
@@ -49,7 +51,7 @@ final class Notices {
 	 *
 	 * @var string[]
 	 */
-	const IDS = array( 'shared-ip', 'safe-ip' );
+	const IDS = array( 'shared-ip', 'safe-ip', 'setup' );
 
 	/**
 	 * What was dismissed for a notice, or null.
@@ -99,6 +101,15 @@ final class Notices {
 
 			case 'safe-ip':
 				return Admin_Safe_IPs::dismiss_for_current_user();
+
+			case 'setup':
+				if ( ! Onboarding::needs_setup() ) {
+					return false;
+				}
+
+				self::remember( $id, 'dismissed' );
+
+				return true;
 		}
 
 		return null;
