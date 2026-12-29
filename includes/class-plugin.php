@@ -86,11 +86,13 @@ class Plugin {
 			new \ZeroSpam\Core\Admin_Safe_IPs();
 			// Warns when visitors appear to share one IP address (unknown proxy or CDN).
 			new \ZeroSpam\Core\Admin\Shared_IP_Warning();
+			// Offers the recommended checks where nobody has set Zero Spam up (since 6.1.1).
+			new \ZeroSpam\Core\Admin\Setup_Notice();
 			// The admin: top-level Zero Spam menu, its pages and assets (since 6.0.0).
 			new \ZeroSpam\Core\Admin\Admin_App();
 			// The 5.x screens' addresses redirect to the 6.0 pages (since 6.0.0).
 			new \ZeroSpam\Core\Admin\Legacy_Redirects();
-			// The 5.x screens' AJAX actions and form handlers, deprecated (removed in 6.2.0).
+			// The 5.x screens' AJAX actions and form handlers, deprecated (removed in 7.0.0).
 			new \ZeroSpam\Includes\Legacy_Endpoints();
 			// Hooks of the 5.x screens: a deprecation notice when something still uses one (removed in 7.0.0).
 			new \ZeroSpam\Core\Deprecated_Hooks();

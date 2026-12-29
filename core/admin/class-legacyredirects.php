@@ -33,7 +33,7 @@ defined( 'ABSPATH' ) || die();
  * administrator opening a network address still gets a permission error.
  *
  * The 5.x `zerospam-action` links of the settings screen (C3) are handled
- * for one release: `autoconfigure` and the two notice dismissals still do
+ * until 7.0: `autoconfigure` and the two notice dismissals still do
  * their work (capability and nonce checked) before the redirect; the others
  * only redirect. One-shot message arguments (`zerospam-msg`, …) are dropped.
  *
@@ -331,7 +331,7 @@ final class Legacy_Redirects {
 
 	/**
 	 * Does the work of the 5.x settings screen's `zerospam-action` links that
-	 * can still be followed (C3, removed in 6.2): applying the recommended
+	 * can still be followed (C3, removed in 7.0): applying the recommended
 	 * settings and dismissing the two 5.x notices. Each checks its own nonce,
 	 * as the 5.x screen did; the caller checked `manage_options`.
 	 */
@@ -361,7 +361,7 @@ final class Legacy_Redirects {
 			esc_html(
 				sprintf(
 					/* translators: 1: the 5.x action, 2: what replaces it */
-					__( 'The %1$s link of the 5.x settings screen is deprecated and will be removed in 6.2.0. %2$s', 'zero-spam' ),
+					__( 'The %1$s link of the 5.x settings screen is deprecated and will be removed in 7.0.0. %2$s', 'zero-spam' ),
 					'zerospam-action=' . $action,
 					'' !== $replacements[ $action ] ? $replacements[ $action ] : __( 'The notice it dismissed was removed.', 'zero-spam' )
 				)

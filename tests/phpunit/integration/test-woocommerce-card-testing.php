@@ -572,4 +572,19 @@ class Test_WooCommerce_Card_Testing extends TestCase {
 		$this->assertSame( array(), $GLOBALS['zerospam_test_wc_notices'] );
 		$_POST = array();
 	}
+
+	/**
+	 * A checkout the Zero Spam score and the honeypot both refuse is logged
+	 * twice and reported once, for the honeypot.
+	 */
+	public function test_score_refusal_is_logged_but_not_reported(): void {
+		$this->set_setting( 'share_data', 'enabled', 'settings' );
+		$this->set_setting( 'log_blocked_woocommerce_checkouts', 'enabled', 'woocommerce' );
+		delete_option( \ZeroSpam\Modules\Zero_Spam::SHARE_QUEUE_OPTION );
+
+		Checkout_Guard::record( array( \ZeroSpam\Includes\Rest\Stats_Controller::NETWORK_FAILED, 'honeypot' ), Checkout_Guard::order_fields( new FakeOrder() ), Checkout_Guard::STORE_API );
+
+		$this->assertCount( 2, $this->logged() );
+		$this->assertSame( array( 'honeypot' ), array_values( array_column( get_option( \ZeroSpam\Modules\Zero_Spam::SHARE_QUEUE_OPTION ), 'failed' ) ) );
+	}
 }

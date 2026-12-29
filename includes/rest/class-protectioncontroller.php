@@ -474,13 +474,13 @@ class Protection_Controller extends Base_Controller {
 			);
 		}
 
-		if ( self::untrusted_proxy_request() ) {
+		if ( 'untrusted_proxy' === User::source() ) {
 			$items[] = array(
 				'id'       => 'proxy_untrusted',
 				'severity' => 'warning',
 				'title'    => __( 'Your site is reached through a proxy Zero Spam does not trust', 'zero-spam' ),
 				/* translators: %s: IP address */
-				'message'  => sprintf( __( 'This request came through %s with a forwarding header, but that address is not a trusted proxy, so visitors may all get its address. If it is your CDN or load balancer, add it to the trusted proxies.', 'zero-spam' ), User::get_remote_addr() ),
+				'message'  => sprintf( __( 'Zero Spam sees your address as %s, but this request also came through a proxy. Search the web for "what is my IP" to compare. If the two match, everything works and you can dismiss this. If not, add the addresses of your CDN or load balancer to the trusted proxies.', 'zero-spam' ), User::get_remote_addr() ),
 				'ip'       => User::get_remote_addr(),
 			);
 		}
@@ -559,26 +559,6 @@ class Protection_Controller extends Base_Controller {
 
 		foreach ( self::INTEGRATIONS[ $key ]['files'] ?? array() as $file ) {
 			if ( is_plugin_active( $file ) ) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * Whether this request came through a proxy that is not trusted: it
-	 * carries a forwarding header but its address is not a trusted proxy.
-	 */
-	private static function untrusted_proxy_request(): bool {
-		$remote = User::get_remote_addr();
-
-		if ( '' === $remote || User::is_trusted_proxy( $remote ) ) {
-			return false;
-		}
-
-		foreach ( User::PROXY_HEADERS as $header ) {
-			if ( ! empty( $_SERVER[ $header ] ) ) {
 				return true;
 			}
 		}

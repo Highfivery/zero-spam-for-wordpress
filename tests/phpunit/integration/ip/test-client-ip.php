@@ -52,7 +52,7 @@ class Test_Client_IP extends TestCase {
 	private function request_from( string $remote, array $headers = array() ): void {
 		$this->set_request( '/', $remote );
 
-		foreach ( array( 'CF_CONNECTING_IP', 'CF_IPCOUNTRY', 'CLIENT_IP', 'TRUE_CLIENT_IP', 'X_FORWARDED_COUNTRY', 'X_FORWARDED_FOR', 'X_REAL_IP' ) as $header ) {
+		foreach ( array( 'CF_CONNECTING_IP', 'CF_IPCOUNTRY', 'CLIENT_IP', 'FORWARDED', 'TRUE_CLIENT_IP', 'X_FORWARDED_COUNTRY', 'X_FORWARDED_FOR', 'X_REAL_IP' ) as $header ) {
 			unset( $_SERVER[ 'HTTP_' . $header ] );
 		}
 
@@ -512,6 +512,104 @@ class Test_Client_IP extends TestCase {
 		$this->set_setting( 'trusted_proxies', '::ffff:192.0.2.0/120', 'settings' );
 		$this->request_from( self::PROXY, array( 'X-Forwarded-For' => self::VISITOR ) );
 
+		$this->assertSame( self::VISITOR, User::get_ip() );
+	}
+
+	/**
+	 * Behind Hostinger's CDN the web server puts the visitor's address in
+	 * REMOTE_ADDR and leaves the forwarding headers in place: REMOTE_ADDR is
+	 * the visitor, and the request does not count as an untrusted proxy.
+	 */
+	public function test_restored_remote_addr_is_the_visitor(): void {
+		$this->request_from(
+			self::VISITOR,
+			array(
+				'X-Forwarded-For' => self::VISITOR,
+				'X-Real-IP'       => self::VISITOR,
+			)
+		);
+
+		$this->assertSame( self::VISITOR, User::get_ip() );
+		$this->assertTrue( User::is_restored() );
+		$this->assertSame( 'restored', User::source() );
+	}
+
+	/**
+	 * Which headers say that the server restored the address in REMOTE_ADDR.
+	 * The visitor IP is REMOTE_ADDR in every case.
+	 *
+	 * @dataProvider data_sources
+	 *
+	 * @param string                $remote  REMOTE_ADDR.
+	 * @param array<string, string> $headers Header name => value.
+	 * @param string                $source  Expected User::source().
+	 */
+	public function test_source( string $remote, array $headers, string $source ): void {
+		$this->request_from( $remote, $headers );
+
+		$this->assertSame( $source, User::source() );
+		$this->assertSame( 'restored' === $source, User::is_restored() );
+		$this->assertSame( User::normalize_ip( $remote ), User::get_ip(), 'An unknown source chose the visitor IP.' );
+	}
+
+	/**
+	 * Requests from an address that is not a trusted proxy.
+	 *
+	 * @return array<string, array{0: string, 1: array<string, string>, 2: string}>
+	 */
+	public static function data_sources(): array {
+		$v = self::VISITOR;
+
+		return array(
+			'no header'                       => array( $v, array(), 'direct' ),
+			'one header names the visitor'    => array( $v, array( 'X-Real-IP' => $v ), 'restored' ),
+			'with a port'                     => array( $v, array( 'X-Forwarded-For' => $v . ':4711' ), 'restored' ),
+			'IPv6, written differently'       => array( self::VISITOR_V6, array( 'X-Forwarded-For' => '2A01:4F8:1:2:0:0:0:9' ), 'restored' ),
+			'IPv4-mapped'                     => array( '::ffff:' . $v, array( 'X-Forwarded-For' => $v ), 'restored' ),
+			'an internal hop is skipped'      => array( $v, array( 'X-Forwarded-For' => $v . ', 10.0.0.5' ), 'restored' ),
+			'Forwarded'                       => array( $v, array( 'Forwarded' => 'for="' . $v . ':80";proto=https' ), 'restored' ),
+			'an unknown proxy'                => array( '198.51.100.7', array( 'X-Forwarded-For' => $v ), 'untrusted_proxy' ),
+			'a proxy that adds itself'        => array( '198.51.100.7', array( 'X-Forwarded-For' => $v . ', 198.51.100.7' ), 'untrusted_proxy' ),
+			'the headers disagree'            => array(
+				$v,
+				array(
+					'X-Real-IP'       => $v,
+					'X-Forwarded-For' => '198.51.100.66',
+				),
+				'untrusted_proxy',
+			),
+			'Forwarded names another address' => array(
+				$v,
+				array(
+					'X-Real-IP' => $v,
+					'Forwarded' => 'for=198.51.100.66',
+				),
+				'untrusted_proxy',
+			),
+			'not an address'                  => array( $v, array( 'X-Forwarded-For' => $v . ', unknown' ), 'untrusted_proxy' ),
+			'only internal hops'              => array( $v, array( 'X-Forwarded-For' => '10.0.0.5' ), 'untrusted_proxy' ),
+			'a private connecting address'    => array( '10.0.0.5', array( 'X-Forwarded-For' => '10.0.0.5' ), 'untrusted_proxy' ),
+		);
+	}
+
+	/**
+	 * Trusted proxies keep their own answer.
+	 */
+	public function test_source_of_trusted_proxies(): void {
+		$this->request_from(
+			self::CLOUDFLARE_EDGE,
+			array(
+				'CF-Connecting-IP' => self::VISITOR,
+				'X-Forwarded-For'  => self::CLOUDFLARE_EDGE,
+			)
+		);
+		$this->assertSame( 'cloudflare', User::source() );
+		$this->assertFalse( User::is_restored() );
+		$this->assertSame( self::VISITOR, User::get_ip() );
+
+		$this->trust_test_proxy_range();
+		$this->request_from( self::PROXY, array( 'X-Forwarded-For' => self::VISITOR ) );
+		$this->assertSame( 'trusted_proxy', User::source() );
 		$this->assertSame( self::VISITOR, User::get_ip() );
 	}
 }

@@ -40,6 +40,7 @@ export function systemRows( { modules, enhanced, schema } ) {
 	const ipLabels = {
 		cloudflare: __( 'Cloudflare', 'zero-spam' ),
 		trusted_proxy: __( 'Trusted proxy', 'zero-spam' ),
+		restored: __( 'Passed on by your server', 'zero-spam' ),
 		untrusted_proxy: __( 'Untrusted proxy', 'zero-spam' ),
 		direct: __( 'Direct connection', 'zero-spam' ),
 		none: __( 'Not available', 'zero-spam' ),
