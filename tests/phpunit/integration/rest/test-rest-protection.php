@@ -222,6 +222,11 @@ class Test_Rest_Protection extends TestCase {
 		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.77';
 		$this->assertSame( self::DEFAULT_IP, $this->attention()['proxy_untrusted']['ip'] );
 
+		// The server already restored the visitor's address (Hostinger CDN): nothing to do.
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = self::DEFAULT_IP;
+		$this->assertArrayNotHasKey( 'proxy_untrusted', $this->attention() );
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.77';
+
 		$this->set_setting( 'trusted_proxies', self::DEFAULT_IP );
 		$this->assertArrayNotHasKey( 'proxy_untrusted', $this->attention() );
 	}

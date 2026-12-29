@@ -183,6 +183,7 @@ $zerospam_network_options = array_merge(
 		'zerospam_network_notifications_enabled',
 		'zerospam_network_settings',
 		'zerospam_network_settings_notifications_enabled',
+		'zerospam_network_setup_dismissed',
 	),
 	array_map(
 		static fn ( string $module ): string => "zero-spam-network-{$module}",

@@ -86,4 +86,61 @@ class Test_Zero_Spam_Network extends TestCase {
 		$this->assertSame( 'wordpress', $query['data']['app_type'] ); // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- The exact API value under test.
 		$this->assertSame( ( new Zero_Spam() )->global_api_data()['app_type'], $query['data']['app_type'] );
 	}
+
+	/**
+	 * A refusal made by the Zero Spam score is not reported back, or a score
+	 * would raise itself. Real detections of the same visitor still are.
+	 */
+	public function test_score_refusals_are_not_reported(): void {
+		$this->set_request( '/', '203.0.113.61' );
+		$module = new Zero_Spam();
+
+		$module->share_detection(
+			array(
+				'type'   => 'woocommerce_checkout',
+				'failed' => Stats_Controller::NETWORK_FAILED,
+			)
+		);
+		$this->assertFalse( get_option( Zero_Spam::SHARE_QUEUE_OPTION ) );
+
+		foreach ( array( 'honeypot', 'david_walsh', 'card_testing', 'stop_forum_spam' ) as $failed ) {
+			$module->share_detection(
+				array(
+					'type'   => 'woocommerce_checkout',
+					'failed' => $failed,
+				)
+			);
+		}
+
+		$this->assertSame( array( 'honeypot', 'david_walsh', 'card_testing', 'stop_forum_spam' ), array_column( get_option( Zero_Spam::SHARE_QUEUE_OPTION ), 'failed' ) );
+	}
+
+	/**
+	 * Score refusals an earlier version left in the queue are dropped.
+	 */
+	public function test_queued_score_refusals_are_dropped(): void {
+		$this->mock_http( '#wp-json/v6/report/#', array( 'status' => 'success' ) );
+		$report = array(
+			'type'   => 'woocommerce_checkout',
+			'failed' => Stats_Controller::NETWORK_FAILED,
+			'ip'     => '203.0.113.62',
+			'email'  => '',
+			'names'  => array(),
+		);
+		update_option(
+			Zero_Spam::SHARE_QUEUE_OPTION,
+			array(
+				'a' => $report,
+				'b' => array( 'failed' => 'honeypot' ) + $report,
+			),
+			false
+		);
+
+		( new Zero_Spam() )->process_share_detection();
+
+		$reports = array_values( array_filter( \ZeroSpam\Tests\HttpMock::requests(), static fn ( $r ) => str_contains( $r['url'], 'wp-json/v6/report/' ) ) );
+		$this->assertCount( 1, $reports );
+		$this->assertStringContainsString( 'honeypot', rawurldecode( $reports[0]['url'] ) );
+		$this->assertFalse( get_option( Zero_Spam::SHARE_QUEUE_OPTION ) );
+	}
 }

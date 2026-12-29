@@ -137,6 +137,25 @@ class Test_Shared_IP_Warning extends TestCase {
 	}
 
 	/**
+	 * Where the server restores visitor addresses itself, an administrator
+	 * with another address proves that visitors do not share one. With the
+	 * same address it could still be the proxy's.
+	 */
+	public function test_no_warning_when_the_server_restores_visitor_addresses(): void {
+		$this->shared_detections();
+		$this->set_request( '/', '203.0.113.77' );
+		$this->forwarded_request();
+
+		$this->assertSame( '', $this->notices() );
+
+		delete_transient( Shared_IP_Warning::TRANSIENT );
+		$this->set_request( '/', self::SHARED_IP );
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = self::SHARED_IP;
+
+		$this->assertStringContainsString( self::SHARED_IP, $this->notices() );
+	}
+
+	/**
 	 * Without a forwarded header, one busy spammer is just one busy spammer.
 	 */
 	public function test_no_warning_when_the_request_is_not_forwarded(): void {

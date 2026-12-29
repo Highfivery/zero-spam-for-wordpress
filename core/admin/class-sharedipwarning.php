@@ -34,7 +34,9 @@ defined( 'ABSPATH' ) || die();
  *   setting), so the proxy's address was recorded instead of the visitor's;
  * - `shared_ip`: the last SAMPLE_SIZE detections all have the same address
  *   and the current request arrived with a forwarding header from an
- *   address that is not a trusted proxy.
+ *   address that is not a trusted proxy. When the web server already
+ *   restores visitor addresses (User::is_restored()) and this request has
+ *   another address, visitors do not share one: it is one busy spammer.
  */
 class Shared_IP_Warning {
 
@@ -293,7 +295,7 @@ class Shared_IP_Warning {
 			}
 		}
 
-		if ( count( $ips ) >= self::SAMPLE_SIZE && 1 === count( $counts ) && self::is_forwarded_by_unknown_proxy() ) {
+		if ( count( $ips ) >= self::SAMPLE_SIZE && 1 === count( $counts ) && self::is_forwarded_by_unknown_proxy( $ips[0] ) ) {
 			return array(
 				'ip'     => $ips[0],
 				'reason' => 'shared_ip',
@@ -305,13 +307,18 @@ class Shared_IP_Warning {
 
 	/**
 	 * Whether this request carries a forwarding header from an address that is
-	 * not a trusted proxy.
+	 * not a trusted proxy, so the detections' address may be the proxy's.
 	 *
+	 * @param string $shared The address the detections share.
 	 * @return bool
 	 */
-	private static function is_forwarded_by_unknown_proxy(): bool {
+	private static function is_forwarded_by_unknown_proxy( string $shared ): bool {
 		$remote = User::get_remote_addr();
 		if ( '' === $remote || User::is_trusted_proxy( $remote ) ) {
+			return false;
+		}
+
+		if ( User::is_restored() && User::normalize_ip( $shared ) !== $remote ) {
 			return false;
 		}
 

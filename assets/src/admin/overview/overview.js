@@ -183,6 +183,7 @@ function Hero( { total, feed, onToggleLive, summary, days } ) {
 	const ipNames = {
 		cloudflare: __( 'Cloudflare', 'zero-spam' ),
 		trusted_proxy: __( 'your trusted proxy', 'zero-spam' ),
+		restored: __( 'your server', 'zero-spam' ),
 		untrusted_proxy: __( 'an untrusted proxy', 'zero-spam' ),
 		direct: __( 'the direct connection', 'zero-spam' ),
 		none: __( 'nowhere (not available)', 'zero-spam' ),

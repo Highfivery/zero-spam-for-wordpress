@@ -249,11 +249,17 @@ class Zero_Spam {
 	 * are queued in a single option and sent by one cron event, so detections
 	 * never create a cron event each.
 	 *
+	 * A refusal made by the Zero Spam score alone is not reported: zerospam.org
+	 * already knows the address, and a report would raise the score that caused
+	 * it. Every other failed check of the same visitor is still reported.
+	 *
+	 * @since 6.1.1 Leaves out refusals made by the Zero Spam score.
+	 *
 	 * @param array $data Contains all detection details. Must include 'type' and may include 'failed'.
 	 * @return true
 	 */
 	public function share_detection( $data ) {
-		if ( ! is_array( $data ) || empty( $data['type'] ) ) {
+		if ( ! is_array( $data ) || empty( $data['type'] ) || self::is_score_refusal( $data ) ) {
 			return true;
 		}
 
@@ -288,6 +294,15 @@ class Zero_Spam {
 	}
 
 	/**
+	 * Whether a detection or queued report was made by the Zero Spam score (access_check()).
+	 *
+	 * @param array $data Detection details or a queued report.
+	 */
+	private static function is_score_refusal( array $data ): bool {
+		return \ZeroSpam\Includes\Rest\Stats_Controller::NETWORK_FAILED === ( $data['failed'] ?? null );
+	}
+
+	/**
 	 * Sends queued detection reports to zerospam.org.
 	 *
 	 * Events scheduled by versions before 5.7.10 passed the raw detection data as
@@ -311,7 +326,8 @@ class Zero_Spam {
 		}
 
 		foreach ( $batch as $report ) {
-			if ( is_array( $report ) && ! empty( $report['type'] ) && ! empty( $report['ip'] ) ) {
+			// Versions before 6.1.1 queued refusals made by the score too.
+			if ( is_array( $report ) && ! empty( $report['type'] ) && ! empty( $report['ip'] ) && ! self::is_score_refusal( $report ) ) {
 				$this->send_report( $report );
 			}
 		}

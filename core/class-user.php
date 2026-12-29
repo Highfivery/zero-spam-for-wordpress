@@ -215,6 +215,95 @@ class User {
 	}
 
 	/**
+	 * Where this request's visitor address comes from.
+	 *
+	 * - `none`: the request has no valid REMOTE_ADDR.
+	 * - `cloudflare`, `trusted_proxy`: REMOTE_ADDR is a proxy Zero Spam trusts.
+	 * - `restored`: the request came through a proxy, and the web server already
+	 *   put the visitor's address in REMOTE_ADDR (see is_restored()).
+	 * - `untrusted_proxy`: the request carries a forwarding header, and
+	 *   REMOTE_ADDR may be the proxy's address.
+	 * - `direct`: no forwarding header.
+	 *
+	 * For messages to administrators. get_ip() does not use it.
+	 *
+	 * @since 6.1.1
+	 */
+	public static function source(): string {
+		$remote = self::get_remote_addr();
+
+		if ( '' === $remote ) {
+			return 'none';
+		}
+
+		if ( self::is_cloudflare_ip( $remote ) ) {
+			return 'cloudflare';
+		}
+
+		if ( self::is_configured_proxy( $remote ) ) {
+			return 'trusted_proxy';
+		}
+
+		foreach ( self::PROXY_HEADERS as $header ) {
+			if ( '' !== self::server_value( $header ) ) {
+				return self::is_restored() ? 'restored' : 'untrusted_proxy';
+			}
+		}
+
+		return 'direct';
+	}
+
+	/**
+	 * Whether the web server already put the visitor's address in REMOTE_ADDR.
+	 *
+	 * Some hosts (Hostinger with its CDN, or any server with nginx's realip or
+	 * Apache's mod_remoteip) do this before PHP runs and leave the forwarding
+	 * headers in place. True only when the headers name REMOTE_ADDR and no
+	 * other public address: with an unknown proxy in between, they would name
+	 * the visitor, and REMOTE_ADDR would be the proxy. Private addresses are
+	 * internal hops and are skipped. An entry that is not an address, or a
+	 * REMOTE_ADDR that is private or a trusted proxy, means no.
+	 *
+	 * The visitor IP never depends on this: get_ip() returns REMOTE_ADDR here
+	 * either way, so a forged header changes nothing for other visitors.
+	 *
+	 * @since 6.1.1
+	 */
+	public static function is_restored(): bool {
+		$remote = self::get_remote_addr();
+		if ( '' === $remote || self::is_private_ip( $remote ) || self::is_trusted_proxy( $remote ) ) {
+			return false;
+		}
+
+		$named = false;
+		foreach ( self::PROXY_HEADERS as $header ) {
+			$value = self::server_value( $header );
+			if ( '' === $value ) {
+				continue;
+			}
+
+			$hops = explode( ',', $value );
+			if ( 'HTTP_FORWARDED' === $header ) {
+				// RFC 7239: `for=192.0.2.1;proto=https, for="[2001:db8::1]:443"`.
+				preg_match_all( '/(?:^|[;,\s])for\s*=\s*"?([^";,\s]*)/i', $value, $matches );
+				$hops = $matches[1];
+			}
+
+			foreach ( $hops as $hop ) {
+				$hop = self::normalize_ip( self::strip_port( trim( $hop ) ) );
+
+				if ( $remote === $hop ) {
+					$named = true;
+				} elseif ( '' === $hop || ! self::is_private_ip( $hop ) ) {
+					return false;
+				}
+			}
+		}
+
+		return $named;
+	}
+
+	/**
 	 * Detects the visitor IP, once per request.
 	 *
 	 * @return string|false

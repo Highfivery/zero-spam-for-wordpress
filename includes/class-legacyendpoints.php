@@ -18,8 +18,8 @@ use ZeroSpam\Core\Utilities;
 defined( 'ABSPATH' ) || die();
 
 /**
- * The AJAX actions and form handlers of the 5.x admin screens, kept for one
- * release (build plan C10) and removed in 6.2.0.
+ * The AJAX actions and form handlers of the 5.x admin screens, kept for
+ * sites whose own code still calls them (build plan C10) and removed in 7.0.0.
  *
  * Each one checks the capability and nonce the 5.x handler checked, raises
  * a deprecation notice (shown with WP_DEBUG) and does its work through the
@@ -135,7 +135,7 @@ final class Legacy_Endpoints {
 	 * @param string $replacement The REST route that replaces it.
 	 */
 	private static function deprecated( string $handler, string $replacement ): void {
-		_deprecated_hook( esc_html( $handler ), '6.0.0', esc_html( 'zero-spam/v1/' . $replacement ), esc_html__( 'It is removed in Zero Spam 6.2.0.', 'zero-spam' ) );
+		_deprecated_hook( esc_html( $handler ), '6.0.0', esc_html( 'zero-spam/v1/' . $replacement ), esc_html__( 'It is removed in Zero Spam 7.0.0.', 'zero-spam' ) );
 	}
 
 	/**
