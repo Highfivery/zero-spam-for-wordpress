@@ -67,6 +67,39 @@ class DB {
 	 */
 	public function __construct() {
 		add_action( 'init', array( $this, 'update' ) );
+		add_filter( 'wpmu_drop_tables', array( self::class, 'drop_site_tables' ), 10, 2 );
+	}
+
+	/**
+	 * Adds a deleted network site's own Zero Spam tables to the ones WordPress
+	 * drops with it: its blocked addresses, its activity log and the list 4.x
+	 * created. Never the tables the network shares, and nothing for the site
+	 * that uses the base prefix, as those tables do.
+	 *
+	 * WordPress asks only where Zero Spam is loaded: active for the network,
+	 * or on the site the deletion runs from.
+	 *
+	 * @since 6.1.1
+	 *
+	 * @param string[] $tables  Tables to drop, prefix included.
+	 * @param int      $site_id The deleted site.
+	 * @return string[]
+	 */
+	public static function drop_site_tables( $tables, $site_id ) {
+		global $wpdb;
+
+		$site_id = (int) $site_id;
+		$prefix  = $site_id > 0 ? $wpdb->get_blog_prefix( $site_id ) : $wpdb->base_prefix;
+
+		if ( ! is_array( $tables ) || $prefix === $wpdb->base_prefix ) {
+			return $tables;
+		}
+
+		foreach ( array( 'log', 'blocked', 'blacklist' ) as $table ) {
+			$tables[] = $prefix . self::$tables[ $table ];
+		}
+
+		return $tables;
 	}
 
 	/**
