@@ -2,6 +2,21 @@
 
 The `readme.txt` changelog (shown on WordPress.org) carries only the current minor series. This file carries the full release history, newest first.
 
+## v6.1.1
+
+- **fix(ip):** no "untrusted proxy" warning where the server already puts the visitor's address in `REMOTE_ADDR` and a CDN still sends forwarding headers, as Hostinger does with its CDN. `User::get_ip()` is unchanged: it used `REMOTE_ADDR` there before, and no header from an unknown source is trusted.
+  - **How it is told apart.** The new `User::source()` answers `none`, `cloudflare`, `trusted_proxy`, `restored`, `untrusted_proxy` or `direct`. `restored` needs a public `REMOTE_ADDR` that is not a trusted proxy, and forwarding headers that name that address and no other public one. It only describes the setup and never chooses an address. The Overview, "Test my protection" and the system report all use it.
+  - **Also fixed there.** The shared-IP warning stays away when the administrator's address differs from the one in the log.
+  - **Unchanged.** The administrator's address is still not saved as a no-lockout address by itself behind an unknown proxy. The headers cannot prove whose address it is.
+  - **Copy.** The warning that remains, for a header naming another address, says how to check whether the address shown is your own. The Trusted proxy IPs setting no longer names Hostinger CDN as an address to add.
+- **feat(setup):** `Core\Admin\Setup_Notice` tells administrators when Zero Spam is active, stores no settings and has its spam checks off. This covers sites activated in bulk or network-wide before 6.1.0, and sites whose setup was never opened.
+  - **Where.** The Dashboard, the Plugins screen and the Zero Spam screens except the Overview. The Network Admin has its own notice, only while neither the network nor any site stores a Zero Spam setting.
+  - **What it does.** "Turn on recommended checks" applies what a bulk or network activation applies since 6.1.0, and a network-wide change is written to the audit log with the user. Enhanced Protection, Project Honeypot, Stop Forum Spam and data sharing stay off. Nothing changes without the button, and no email is sent.
+  - **Dismissing** covers the site (`zerospam_dismissed_notices`, `setup`) or the network (`zerospam_network_setup_dismissed`), for every administrator.
+- **fix(multisite):** deleting a site drops its `wpzerospam_log` and `wpzerospam_blocked` tables, and the 4.x blacklist table, through `wpmu_drop_tables`. The main site's tables and the network's are never in the list. WordPress asks only where Zero Spam is loaded, and tables left by sites deleted earlier stay.
+- **fix(sharing):** a checkout refused for the Zero Spam score alone is not reported to zerospam.org, because the report would raise the score it came from. `share_detection()` skips it, and one queued by an earlier version is dropped. Refusals by the site's own checks are still reported.
+- **chore(deprecated):** the 5.x admin AJAX actions, form handlers and settings links stay until 7.0.0 instead of 6.2.0. Nothing in the plugin uses them, but custom code on a site may. They now go together with the 5.x screens' hooks.
+
 ## v6.1.0
 
 - **feat(comments):** detected comments are saved in WordPress's spam folder instead of being refused.

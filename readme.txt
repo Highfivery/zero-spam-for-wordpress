@@ -5,7 +5,7 @@ Donate link: https://www.zerospam.org/subscribe/
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 6.1.0
+Stable tag: 6.1.1
 License: GPL v2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.txt
 
@@ -139,7 +139,7 @@ If every visitor, including you, is suddenly blocked, your site is probably behi
 
 = My site uses Cloudflare or another CDN. Does Zero Spam see real visitor addresses? =
 
-Yes. Cloudflare is recognised automatically. For any other CDN, load balancer or proxy, list its addresses or ranges under Zero Spam › Settings › Advanced › **Trusted proxies**, one per line (for example `203.0.113.0/24`). Zero Spam only trusts forwarded addresses from those proxies, so visitors can't fake theirs. If many visitors seem to share one address, Zero Spam warns you so you know to check this.
+Yes. Cloudflare is recognised automatically. Some hosts, such as Hostinger with its CDN, already give your site each visitor's own address, so you have nothing to set up. For any other CDN, load balancer or proxy, list its addresses or ranges under Zero Spam › Settings › Advanced › **Trusted proxies**, one per line (for example `203.0.113.0/24`). Zero Spam only trusts forwarded addresses from those proxies, so visitors can't fake theirs. If many visitors seem to share one address, Zero Spam warns you so you know to check this.
 
 = Does it work with two-factor login plugins? =
 
@@ -216,6 +216,13 @@ When you enter an API key for one of these services, the IP address of visitors 
 9. Run a whole multisite network from one place: shared defaults, locked settings and every site's activity.
 
 == Changelog ==
+
+= v6.1.1 =
+
+* **fix(ip):** some hosts, such as Hostinger with its CDN, already pass on each visitor's real IP address. Zero Spam used the right address there, but still warned about an untrusted proxy. The warning is gone when the server clearly passes on the visitor's address. The shared-address warning no longer appears by mistake there either.
+* **feat(setup):** if Zero Spam is active but nobody ever set it up, its checks are off. Administrators now see a notice that says so, with a button that turns the recommended checks on. Nothing changes until you press it, and you can dismiss it.
+* **fix(multisite):** deleting a site from a network now also deletes that site's Zero Spam tables. Other sites' tables are not touched.
+* **fix(sharing):** when a checkout is refused only because of an address's Zero Spam score, the refusal is no longer reported back to zerospam.org. Everything your own site detects is still reported when data sharing is on.
 
 = v6.1.0 =
 
