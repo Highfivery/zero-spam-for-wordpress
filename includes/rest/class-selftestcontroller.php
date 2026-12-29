@@ -554,53 +554,37 @@ class Self_Test_Controller extends Base_Controller {
 	 * @return array<string, mixed>
 	 */
 	private function check_ip_source(): array {
-		$remote = User::get_remote_addr();
+		$source = User::source();
 		$ip     = User::get_ip();
-		$ip     = is_string( $ip ) ? $ip : '';
 
-		if ( '' === $remote ) {
-			return array(
-				'status'  => 'fail',
-				'message' => __( 'The server does not report a valid visitor IP address, so IP checks cannot work.', 'zero-spam' ),
-				'source'  => 'none',
-				'ip'      => $ip,
-			);
-		}
-
-		if ( User::is_cloudflare_ip( $remote ) ) {
-			return array(
-				'status'  => 'pass',
-				'message' => __( 'Your site is behind Cloudflare. Visitor addresses are read from the address Cloudflare passes on.', 'zero-spam' ),
-				'source'  => 'cloudflare',
-				'ip'      => $ip,
-			);
-		}
-
-		if ( User::is_configured_proxy( $remote ) ) {
-			return array(
-				'status'  => 'pass',
-				'message' => __( 'Your site is behind a trusted proxy. Visitor addresses are read from the address it passes on.', 'zero-spam' ),
-				'source'  => 'trusted_proxy',
-				'ip'      => $ip,
-			);
-		}
-
-		foreach ( User::PROXY_HEADERS as $header ) {
-			if ( ! empty( $_SERVER[ $header ] ) ) {
-				return array(
-					'status'  => 'warn',
-					'message' => __( 'This request came through a proxy or CDN that Zero Spam does not trust, so every visitor may get the same address. Add it to Trusted Proxy IPs.', 'zero-spam' ),
-					'source'  => 'untrusted_proxy',
-					'ip'      => $ip,
-				);
-			}
-		}
+		$answers = array(
+			'none'            => array( 'fail', __( 'The server does not report a valid visitor IP address, so IP checks cannot work.', 'zero-spam' ) ),
+			'cloudflare'      => array( 'pass', __( 'Your site is behind Cloudflare. Visitor addresses are read from the address Cloudflare passes on.', 'zero-spam' ) ),
+			'trusted_proxy'   => array( 'pass', __( 'Your site is behind a trusted proxy. Visitor addresses are read from the address it passes on.', 'zero-spam' ) ),
+			'restored'        => array(
+				'pass',
+				sprintf(
+					/* translators: %s: IP address */
+					__( 'Your site is behind a proxy or CDN, and your server passes on each visitor\'s own address. Yours is %s. If that is not your IP address, add the addresses of your proxy or CDN to Trusted Proxy IPs.', 'zero-spam' ),
+					User::get_remote_addr()
+				),
+			),
+			'untrusted_proxy' => array(
+				'warn',
+				sprintf(
+					/* translators: %s: IP address */
+					__( 'This request came through a proxy or CDN, and Zero Spam sees your address as %s. Search the web for "what is my IP" to compare. If the two match, everything works. If not, add the addresses of your proxy or CDN to Trusted Proxy IPs.', 'zero-spam' ),
+					User::get_remote_addr()
+				),
+			),
+			'direct'          => array( 'pass', __( 'Visitors connect to your site directly. Their own address is used.', 'zero-spam' ) ),
+		);
 
 		return array(
-			'status'  => 'pass',
-			'message' => __( 'Visitors connect to your site directly. Their own address is used.', 'zero-spam' ),
-			'source'  => 'direct',
-			'ip'      => $ip,
+			'status'  => $answers[ $source ][0],
+			'message' => $answers[ $source ][1],
+			'source'  => $source,
+			'ip'      => is_string( $ip ) ? $ip : '',
 		);
 	}
 

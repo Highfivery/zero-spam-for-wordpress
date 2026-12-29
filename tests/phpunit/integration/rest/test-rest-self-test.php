@@ -391,6 +391,14 @@ class Test_Rest_Self_Test extends TestCase {
 		$this->assertSame( 'warn', $steps['ip_source']['status'] );
 		$this->assertSame( self::DEFAULT_IP, $steps['ip_source']['ip'], 'An untrusted header is never used.' );
 
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = self::DEFAULT_IP;
+		\ZeroSpam\Core\User::reset_cache();
+		list( , $steps ) = $this->run_self_test();
+		$this->assertSame( 'restored', $steps['ip_source']['source'], 'The server restored the visitor address itself.' );
+		$this->assertSame( 'pass', $steps['ip_source']['status'] );
+		$this->assertSame( self::DEFAULT_IP, $steps['ip_source']['ip'] );
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.7';
+
 		$this->set_setting( 'trusted_proxies', "203.0.113.0/24\n", 'settings' );
 		list( , $steps ) = $this->run_self_test();
 		$this->assertSame( 'trusted_proxy', $steps['ip_source']['source'] );

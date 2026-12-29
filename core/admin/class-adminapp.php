@@ -878,31 +878,10 @@ final class Admin_App {
 	}
 
 	/**
-	 * Where visitor addresses come from: cloudflare, trusted_proxy,
-	 * untrusted_proxy, direct or none (as the self-test reports it).
+	 * Where visitor addresses come from (User::source(), as the self-test reports it).
 	 */
 	public static function ip_source(): string {
-		$remote = \ZeroSpam\Core\User::get_remote_addr();
-
-		if ( '' === $remote ) {
-			return 'none';
-		}
-
-		if ( \ZeroSpam\Core\User::is_cloudflare_ip( $remote ) ) {
-			return 'cloudflare';
-		}
-
-		if ( \ZeroSpam\Core\User::is_configured_proxy( $remote ) ) {
-			return 'trusted_proxy';
-		}
-
-		foreach ( \ZeroSpam\Core\User::PROXY_HEADERS as $header ) {
-			if ( ! empty( $_SERVER[ $header ] ) ) {
-				return 'untrusted_proxy';
-			}
-		}
-
-		return 'direct';
+		return \ZeroSpam\Core\User::source();
 	}
 
 	/**
